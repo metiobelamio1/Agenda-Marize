@@ -1699,6 +1699,49 @@ body.pub-booking #publicBanner{display:none}
   .pf-head>button{flex:1 1 calc(50% - 5px);min-width:0;white-space:normal;text-align:center}
 }
 </style>
+<style id="v67Ficha">
+/* v67 — ficha do paciente: histórico com botão de ocultar e visual organizado no celular */
+.session-row .sdate .sh{display:block}
+.pf-hide{margin:0 0 12px}
+:root .diagnosis-box .pf-mob-lbl{display:none}
+@media (max-width:720px){
+  .pf-hide{width:100%}
+  :root .diagnosis-box .pf-mob-lbl{display:block}
+  /* abas: as quatro cabem na tela, sem rolar para o lado */
+  :root .pf-tabs{display:flex;justify-content:space-between;overflow:visible;margin:12px 0 14px;gap:0}
+  :root .pf-tabs button{padding:10px 6px;font-size:.86rem;min-width:0;flex:0 1 auto}
+  :root .pf-tabs i{margin-left:4px;padding:0 6px;font-size:.66rem}
+  /* indicadores: concluídas e registros lado a lado, próxima sessão embaixo em largura total */
+  :root .pf-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  :root .pf-stat{min-width:0;padding:9px 12px}
+  :root .pf-stat:nth-child(2){grid-column:1 / -1;order:3}
+  :root .pf-stat b{font-size:1.15rem;overflow-wrap:anywhere}
+  :root .pf-stat span{font-size:.7rem}
+  /* dados do paciente: telefone em largura total; nascimento e CPF lado a lado; endereço e próxima sessão em largura total */
+  :root .pf-pane[data-p="dad"] .detail-meta{grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  :root .pf-pane[data-p="dad"] .detail-meta div{padding:10px 12px;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;border-radius:10px}
+  :root .pf-pane[data-p="dad"] .detail-meta div strong{font-size:.95rem;text-transform:none;letter-spacing:0;margin-top:2px}
+  :root .pf-pane[data-p="dad"] .detail-meta div:nth-child(2) strong,:root .pf-pane[data-p="dad"] .detail-meta div:nth-child(3) strong{font-size:clamp(.8rem,3.9vw,.95rem);white-space:nowrap;overflow-wrap:normal}
+  :root .pf-pane[data-p="dad"] .detail-meta div:nth-child(1){grid-column:1 / -1}
+  /* caixas de texto */
+  :root .pf .diagnosis-box{margin:0 0 10px;padding:12px 14px;font-size:.9rem}
+  :root .pf .diagnosis-box + .diagnosis-box{margin-top:0}
+  /* histórico: data e hora em cima, conteúdo na largura toda */
+  :root .pf .session-row{display:block;padding:12px 0}
+  :root .pf .session-row .sdate{display:block;min-width:0;padding:0 0 6px;font-weight:600;color:var(--ink);font-size:.8rem}
+  :root .pf .session-row .sdate .sh{display:inline}
+  :root .pf .session-row .sdate .sh::before{content:" · ";font-weight:400;color:var(--ink-soft)}
+  :root .pf .history-title{margin:6px 0 8px}
+  :root .pf .session-row .sbody .condition-tags{display:inline-flex;flex-wrap:wrap;gap:4px;vertical-align:middle;max-width:100%}
+  :root .pf .session-row .sbody .stag{margin-right:6px}
+}
+@media (max-width:360px){
+  :root .pf-tabs button{font-size:.76rem;padding:10px 3px}
+  :root .pf-tabs i{margin-left:2px;padding:0 4px;font-size:.6rem}
+  :root .pf-pane[data-p="dad"] .detail-meta div{padding:9px 10px}
+  :root .pf-pane[data-p="dad"] .detail-meta div:nth-child(2) strong,:root .pf-pane[data-p="dad"] .detail-meta div:nth-child(3) strong{font-size:.76rem}
+}
+</style>
 </head>
 <body>
 <div class="app">
@@ -6021,7 +6064,14 @@ function renderPatientList(){
     </div>`;
   }).join('');
   container.querySelectorAll('.patient-card').forEach(el=>{
-    el.addEventListener('click', ()=>{ selectedPatientId = el.dataset.id; renderPatientList(); renderPatientDetail(); });
+    el.addEventListener('click', ()=>{
+      selectedPatientId = el.dataset.id; renderPatientList(); renderPatientDetail();
+      // v67 — no celular a lista ocupa a tela toda: leva direto para a ficha do paciente escolhido
+      if(window.matchMedia && window.matchMedia('(max-width:720px)').matches){
+        const d = document.getElementById('patientDetail');
+        if(d && d.scrollIntoView) d.scrollIntoView({behavior:'smooth', block:'start'});
+      }
+    });
   });
 }
 document.getElementById('patientSearch').addEventListener('input', renderPatientList);
@@ -6075,6 +6125,7 @@ function renderPatientDetail(){
         <span class="diagnosis-tag">alterado pelo profissional</span>
       </div>`}
       <div class="diagnosis-box">
+        <span class="lbl pf-mob-lbl">Informações adicionais</span>
         <div class="diagnosis-text">${p.extraInfoReception ? escapeHtml(p.extraInfoReception) : 'Não informado.'}</div>
         <span class="diagnosis-tag">alterado pela recepção</span>
       </div>
@@ -6089,7 +6140,7 @@ function renderPatientDetail(){
       <div class="history-title">Histórico de atendimentos <span style="font-family:'DM Sans',system-ui,sans-serif;font-size:0.7rem;color:var(--ink-soft);">${sessions.length} registro(s)</span></div>
       ${sessions.length ? sessions.map(s=>`
         <div class="session-row">
-          <div class="sdate">${isoToDisplay(s.date)}<br>${s.hour}</div>
+          <div class="sdate">${isoToDisplay(s.date)}<span class="sh">${s.hour}</span></div>
           <div class="sbody">
             <span class="stag st-${s.status}">${apptStatusLabel(s)}</span>
             ${(s.procedures && s.procedures.length) ? `<div class="condition-tags">${s.procedures.map(p=>`<span class="condition-tag">${escapeHtml(p)}</span>`).join('')}</div>` : ''}
@@ -11530,7 +11581,11 @@ initFinanceiro();
       if(!rows.length)rt.appendChild(el('p','empty-note','Nenhum atendimento registrado ainda.'));
       else if(rows.length>3){var more=el('button','btn small secondary pf-more','Ver hist\u00f3rico completo');more.type='button';more.addEventListener('click',function(){go('his');});rt.appendChild(more);}
       two.appendChild(l);two.appendChild(rt);r.appendChild(two);
-      var h=pane('his');if(hist)h.appendChild(hist);rows.forEach(function(x){h.appendChild(x);});notes.forEach(function(x){h.appendChild(x);});
+      var h=pane('his');
+      function hideBtn(){var hb=el('button','btn small secondary pf-hide','Ocultar hist\u00f3rico completo');hb.type='button';hb.addEventListener('click',function(){go('res');if(wrap.scrollIntoView)wrap.scrollIntoView({behavior:'smooth',block:'start'});});return hb;}
+      h.appendChild(hideBtn());
+      if(hist)h.appendChild(hist);rows.forEach(function(x){h.appendChild(x);});notes.forEach(function(x){h.appendChild(x);});
+      if(rows.length>4)h.appendChild(hideBtn());
       pane('ane');
       pane('dad').appendChild(meta);
       tb.addEventListener('click',function(e){var b=e.target.closest('button');if(b)go(b.dataset.t);});
