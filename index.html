@@ -3047,10 +3047,48 @@ function makeLocalStorageFallback(){
 const storageAPI = (typeof window.storage === 'object' && window.storage && typeof window.storage.get === 'function')
   ? window.storage
   : makeLocalStorageFallback();
+// v68 — logins/senhas/PIN de exemplo (admin/1234/13579) só existem no MODO TESTE LOCAL; no site publicado ficam vazios.
+const __IS_LOCAL_TEST = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+  && !/[?&]online=1/.test(location.search);
+const __DEF_PWD = __IS_LOCAL_TEST ? '1234' : '';
+const __DEF_PIN = __IS_LOCAL_TEST ? '13579' : '';
+
+// v68 — LGPD: dados pessoais no navegador. Apaga a cópia local de pacientes, agenda e finanças.
+// No modo teste local o navegador É o banco de dados, então ali nada é apagado.
+const __LS_AGENDA = 'agendaAdrielleFallback:', __LS_FIN = 'financeiroAdrielleFallback:';
+function clearPersonalDataInMemory(){
+  if(__IS_LOCAL_TEST) return;
+  DATA.patients = []; DATA.deletedPatients = []; DATA.appointments = [];
+  if(DATA.publicPatients) DATA.publicPatients = [];
+}
+function wipeLocalPersonalData(){
+  if(__IS_LOCAL_TEST) return;
+  try{
+    Object.keys(localStorage).forEach(k=>{ if(k.indexOf(__LS_AGENDA) === 0 || k.indexOf(__LS_FIN) === 0) localStorage.removeItem(k); });
+  }catch(e){ console.error('Falha ao apagar a cópia local', e); }
+}
+// Ao abrir o site: se alguém fechou a aba sem sair, tira da cópia local o que é dado de paciente, de agenda e de
+// finanças e as senhas; mantém só as configurações (clínicas, horários) e a sessão do paciente.
+function scrubLocalPersonalData(){
+  if(__IS_LOCAL_TEST) return;
+  try{
+    Object.keys(localStorage).forEach(k=>{
+      if(k.indexOf(__LS_FIN) === 0){ localStorage.removeItem(k); return; }
+      if(k.indexOf(__LS_AGENDA) !== 0 || k.indexOf('physio-app-data') < 0) return;   // a cópia de dados da agenda (inclui chaves antigas)
+      const o = JSON.parse(localStorage.getItem(k) || 'null'); if(!o || typeof o !== 'object') return;
+      o.patients = []; o.publicPatients = []; o.deletedPatients = []; o.appointments = [];
+      if(Array.isArray(o.clinics)) o.clinics.forEach(c=>{ delete c.password; delete c.receptionPassword; });
+      if(o.settings) ['accessPin', 'professionalPassword', 'receptionPassword'].forEach(f=>{ delete o.settings[f]; });
+      localStorage.setItem(k, JSON.stringify(o));
+    });
+  }catch(e){ console.error('Falha ao limpar a cópia local', e); }
+}
+function reloadAfterLogout(){ if(!__IS_LOCAL_TEST){ try{ location.reload(); }catch(e){} } }
+
 const DEFAULT_CLINICS = [
-  {id:'clinic1', name:'Profissional 1', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional1', password:'1234'},
-  {id:'clinic2', name:'Profissional 2', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional2', password:'1234'},
-  {id:'clinic3', name:'Profissional 3', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional3', password:'1234'}
+  {id:'clinic1', name:'Profissional 1', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional1', password:__DEF_PWD},
+  {id:'clinic2', name:'Profissional 2', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional2', password:__DEF_PWD},
+  {id:'clinic3', name:'Profissional 3', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional3', password:__DEF_PWD}
 ];
 let DATA = {
   clinics: DEFAULT_CLINICS.map(c=>({...c})),
@@ -3072,7 +3110,7 @@ let DATA = {
   // travado; a "otherClinicId" fica automaticamente com o resto do expediente
   // dela nesse dia, sem precisar dividir o dia manualmente (ver splitDay*).
   weekdaySplitRules: {},
-  settings: { clinicName:'Minha Clínica', specialty:'Fisioterapia', allowSaturday:true, allowMultiClinicSameDay:false, accessPin:'13579', professionalLogin:'admin', professionalPassword:'1234', receptionLogin:'recepcao', receptionPassword:'1234' }
+  settings: { clinicName:'Minha Clínica', specialty:'Fisioterapia', allowSaturday:true, allowMultiClinicSameDay:false, accessPin:__DEF_PIN, professionalLogin:'admin', professionalPassword:__DEF_PWD, receptionLogin:'recepcao', receptionPassword:__DEF_PWD }
 };
 // Publica os nomes padrão desde já (window.__agendaClinicNames), pra o
 // Financeiro ter algo pra usar mesmo antes do carregamento do Supabase
@@ -3924,9 +3962,11 @@ function settingsToRow(){
     allow_saturday: !!DATA.settings.allowSaturday,
     allow_multi_clinic_same_day: !!DATA.settings.allowMultiClinicSameDay,
     ...(adminCredsWritable ? {
-      access_pin: DATA.settings.accessPin,
-      professional_login: DATA.settings.professionalLogin, professional_password: DATA.settings.professionalPassword,
-      reception_login: DATA.settings.receptionLogin || 'recepcao', reception_password: DATA.settings.receptionPassword || '1234'
+      ...(DATA.settings.accessPin ? { access_pin: DATA.settings.accessPin } : {}),
+      professional_login: DATA.settings.professionalLogin,
+      ...(DATA.settings.professionalPassword ? { professional_password: DATA.settings.professionalPassword } : {}),
+      reception_login: DATA.settings.receptionLogin || 'recepcao',
+      ...(DATA.settings.receptionPassword ? { reception_password: DATA.settings.receptionPassword } : {})
     } : {}),
     weekday_assignments: DATA.weekdayAssignments || {},
     weekday_split_rules: DATA.weekdaySplitRules || {},
@@ -3946,7 +3986,7 @@ function rowToSettings(r){
     ...(r.clinic_name ? { clinicName: r.clinic_name } : {}),
     allowMultiClinicSameDay: !!r.allow_multi_clinic_same_day,
     ...(r.access_pin ? { accessPin: r.access_pin } : {}),
-    ...(r.professional_login ? { professionalLogin: r.professional_login, professionalPassword: r.professional_password || '1234' } : {}),
+    ...(r.professional_login ? { professionalLogin: r.professional_login, professionalPassword: r.professional_password || '' } : {}),
     ...(r.reception_login ? { receptionLogin: r.reception_login, receptionPassword: r.reception_password || '' } : {}),
     ...(('reschedule_min_hours' in r) ? {
       rescheduleEnabled: r.reschedule_enabled !== false,
@@ -4158,7 +4198,7 @@ async function loadData(){
     if(res && res.value){
       const parsed = JSON.parse(res.value);
       DATA = Object.assign(DATA, parsed);
-      DATA.settings = Object.assign({clinicName:'Minha Clínica', specialty:'Fisioterapia', allowSaturday:true, allowMultiClinicSameDay:false, accessPin:'13579', professionalLogin:'admin', professionalPassword:'1234', receptionLogin:'recepcao', receptionPassword:'1234'}, DATA.settings || {});
+      DATA.settings = Object.assign({clinicName:'Minha Clínica', specialty:'Fisioterapia', allowSaturday:true, allowMultiClinicSameDay:false, accessPin:__DEF_PIN, professionalLogin:'admin', professionalPassword:__DEF_PWD, receptionLogin:'recepcao', receptionPassword:__DEF_PWD}, DATA.settings || {});
       // Migração: quem já usava um login por clínica passa a ter 1 login único.
       // Aproveita as credenciais da 1ª clínica como ponto de partida, para não
       // trancar quem já usava o sistema para fora na primeira atualização.
@@ -4556,7 +4596,7 @@ function fillSettingsForm(){
     document.getElementById('cfgReschedMinHours').value = rr.minHours;
     { const nv = DATA.settings.rescheduleNewMinHours; document.getElementById('cfgReschedNewMinHours').value = (nv === undefined || nv === null || nv === '' || !Number.isFinite(Number(nv))) ? '' : Number(nv); }
     document.getElementById('cfgReschedMaxCount').value = rr.maxCount; }
-  document.getElementById('cfgAccessPin').value = DATA.settings.accessPin || '13579';
+  document.getElementById('cfgAccessPin').value = DATA.settings.accessPin || __DEF_PIN;
   document.getElementById('cfgProfessionalLogin').value = DATA.settings.professionalLogin || '';
   const pp = document.getElementById('cfgProfessionalPassword');
   pp.value = pwdForInput(DATA.settings.professionalPassword); pp.placeholder = pwdHint(DATA.settings.professionalPassword);
@@ -4638,7 +4678,9 @@ function setPublicMode(on){
       // pertencia à sessão antiga e faria "validar o seu cadastro" falhar. Zera para o paciente entrar de novo.
       reschedulingApptId = null; loggedPublicPatientId = null; loggedPatientId = null; selectedSpecialty = null; selectedPublicClinicId = null;
       try{ saveSession(); }catch(e){}
-      switchToAnonymousSupabaseSession().then(()=>{ try{ setAuthTab('login'); renderPublicArea(); }catch(e){} });
+      // v68 — LGPD: ao sair, apaga do navegador a cópia local de pacientes, agenda e finanças e recarrega a página limpa
+      clearPersonalDataInMemory(); wipeLocalPersonalData();
+      switchToAnonymousSupabaseSession().then(()=>{ try{ setAuthTab('login'); renderPublicArea(); }catch(e){} reloadAfterLogout(); });
     }
     document.getElementById('adminClinicTabs').style.display = 'none';
     currentPanelName = 'agenda';
@@ -4919,7 +4961,7 @@ document.getElementById('accessPinGateForm').addEventListener('submit',(e)=>{
   e.preventDefault();
   const typed = document.getElementById('accessPinGateInput').value.trim();
   const errEl = document.getElementById('accessPinGateError');
-  const expected = DATA.settings.accessPin || '13579';
+  const expected = DATA.settings.accessPin || __DEF_PIN;
   // Com o Supabase ativo, o PIN verdadeiro mora no banco (access_pin) e é conferido
   // pelo Worker junto com login e senha. Comparar aqui com o valor local (que vira
   // o padrão 13579 quando o acesso público não enxerga access_pin) bloqueava ou
@@ -6869,7 +6911,7 @@ document.getElementById('addClinicBtn').addEventListener('click', ()=>{
   const n = DATA.clinics.length + 1;
   const newClinic = {
     id: uid(), name: 'Nova clínica ' + n, start:'07:00', end:'19:00',
-    login:'', password:'', receptionLogin:'recepcao' + n, receptionPassword:'1234'
+    login:'', password:'', receptionLogin:'recepcao' + n, receptionPassword:''
   };
   DATA.clinics.push(newClinic);
   saveData();
@@ -6911,7 +6953,7 @@ document.getElementById('settingsForm').addEventListener('submit',(e)=>{
   if(/^\d{5}$/.test(pinVal)){
     DATA.settings.accessPin = pinVal;
   } else {
-    document.getElementById('cfgAccessPin').value = DATA.settings.accessPin || '13579';
+    document.getElementById('cfgAccessPin').value = DATA.settings.accessPin || __DEF_PIN;
     alert('O PIN de acesso administrativo deve ter exatamente 5 números. Mantive o PIN anterior.');
   }
   const profLoginVal = document.getElementById('cfgProfessionalLogin').value.trim();
@@ -7809,6 +7851,11 @@ document.getElementById('logoutBtn').addEventListener('click', ()=>{
   saveSession();
   setAuthTab('login');
   renderPublicArea();
+  // v68 — LGPD/segurança: ao sair, o paciente também perde a sessão anônima (que estava ligada à ficha dele) e a cópia local
+  if(!__IS_LOCAL_TEST){
+    clearPersonalDataInMemory(); wipeLocalPersonalData();
+    switchToAnonymousSupabaseSession().then(reloadAfterLogout, reloadAfterLogout);
+  }
 });
 
 /* --- booking screen --- */
@@ -8211,6 +8258,10 @@ document.getElementById('bookForm').addEventListener('submit', async (e)=>{
           ? 'Esse CPF já tem uma conta própria — peça para essa pessoa entrar com o login dela.'
           : /cpf_invalido/.test(error.message||'')
           ? 'CPF do dependente inválido. Confira os números digitados.'
+          : /cpf_ja_cadastrado/.test(error.message||'')
+          ? 'Esse CPF já está cadastrado nesta clínica. Fale com a recepção para vincular a ficha.'
+          : /limite_dependentes/.test(error.message||'')
+          ? 'Você atingiu o limite de dependentes cadastrados. Fale com a recepção.'
           : 'Não foi possível cadastrar o dependente agora. Tente novamente.';
         errorEl.classList.add('show');
         return;
@@ -8862,6 +8913,7 @@ document.querySelectorAll('.pw-toggle').forEach(btn=>{
   });
 });
 
+scrubLocalPersonalData();
 loadData();
 </script>
 
