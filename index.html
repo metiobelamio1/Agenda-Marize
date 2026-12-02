@@ -12044,5 +12044,316 @@ initFinanceiro();
   counts();paint();
 })();
 </script>
+<style>
+/* v69 - Equipe e Auditoria (Configurações) */
+#cfgTeam .tm-card,#cfgAudit .au-filters{border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin:12px 0;background:var(--white)}
+#cfgTeam .tm-row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);margin:8px 0;background:var(--white)}
+#cfgTeam .tm-row.off{opacity:.65}
+#cfgTeam .tm-name{font-weight:600;color:var(--ink)}
+#cfgTeam .tm-meta{font-size:.84rem;color:var(--ink-soft);margin-top:2px}
+#cfgTeam .tm-chip{display:inline-block;font-size:.74rem;padding:1px 8px;border-radius:999px;border:1px solid var(--line);margin-left:6px;color:var(--ink-soft)}
+#cfgTeam .tm-chip.on{color:var(--green);border-color:var(--green)}
+#cfgTeam .tm-chip.off{color:var(--red);border-color:var(--red)}
+#cfgTeam .tm-actions{display:flex;gap:8px;flex-wrap:wrap}
+#cfgTeam .tm-msg,#cfgAudit .au-msg{font-size:.86rem;margin-top:10px;color:var(--ink-soft)}
+#cfgTeam .tm-msg.err,#cfgAudit .au-msg.err{color:var(--red)}
+#cfgTeam .tm-msg.ok{color:var(--green)}
+#cfgAudit .au-wrap{overflow-x:auto;margin-top:12px}
+#cfgAudit table.au-table{width:100%;border-collapse:collapse;font-size:.84rem}
+#cfgAudit .au-table th{text-align:left;font-weight:600;color:var(--ink-soft);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+#cfgAudit .au-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink)}
+#cfgAudit .au-table td.au-det{color:var(--ink-soft);min-width:200px}
+</style>
+<script>
+/* v69 - Contas individuais da equipe + Auditoria (LGPD) + registro de "quem abriu a ficha".
+   Não altera a lógica existente: só acrescenta duas abas nas Configurações e dois "ganchos" de registro. */
+(function(){
+  'use strict';
+  function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+  function $(id){return document.getElementById(id);}
+  function db(){ try{ return (typeof sbClient!=='undefined'&&sbClient)||window.__sbClient||null; }catch(e){ return window.__sbClient||null; } }
+  function esc(s){ return escapeHtml(String(s==null?'':s)); }
+  function isAdmin(){ try{ return currentRole==='admin'; }catch(e){ return false; } }
+
+  /* ---------- 1) Registro de "quem abriu a ficha / o anexo" (grava em audit_log pelo banco) ---------- */
+  var seen={};
+  function logAcesso(patientId,motivo){
+    try{
+      var c=db(); if(!c||!patientId||!currentRole) return;
+      var k=patientId+'|'+motivo,now=Date.now();
+      if(seen[k]&&now-seen[k]<10*60*1000) return;   // a mesma ficha aberta de novo em 10 min não vira outra linha
+      seen[k]=now;
+      var r=c.rpc('registrar_acesso',{p_patient_id:String(patientId),p_motivo:motivo});
+      if(r&&r.then) r.then(function(x){ if(x&&x.error) console.error('registrar_acesso:',x.error.message); },function(){});
+    }catch(e){}
+  }
+  var oDetail=window.renderPatientDetail;
+  if(typeof oDetail==='function'){
+    window.renderPatientDetail=function(){
+      var r=oDetail.apply(this,arguments);
+      try{ if(selectedPatientId) logAcesso(selectedPatientId,'abrir_ficha'); }catch(e){}
+      return r;
+    };
+  }
+  var oDown=window.downloadAttachment;
+  if(typeof oDown==='function'){
+    window.downloadAttachment=function(att){
+      try{
+        var pid=(typeof editingPatientId!=='undefined'&&editingPatientId)||selectedPatientId;
+        if(att&&pid) logAcesso(pid,'ver_anexo');
+      }catch(e){}
+      return oDown.apply(this,arguments);
+    };
+  }
+
+  /* ---------- 2) Abas "Equipe" e "Auditoria" nas Configurações (só o administrador chega aqui) ---------- */
+  var ct=document.querySelector('.cfg-tabs'),form=$('settingsForm'),panel=$('panel-settings');
+  if(!ct||!form||!panel) return;
+  var exc=[].slice.call(panel.querySelectorAll(':scope > .settings-form')).filter(function(x){return x!==form&&!x.id;})[0];
+  var anchor=(exc||form).parentNode.querySelector('#cfgDiag')||exc||form;
+
+  var boxT=el('div','settings-form'),boxA=el('div','settings-form');
+  boxT.id='cfgTeam';boxA.id='cfgAudit';boxT.style.display='none';boxA.style.display='none';
+  anchor.parentNode.insertBefore(boxT,anchor.nextSibling);
+  boxT.parentNode.insertBefore(boxA,boxT.nextSibling);
+
+  var diagTab=ct.querySelector('[data-t="diag"]');
+  var tabT=el('button',null,'Equipe'),tabA=el('button',null,'Auditoria');
+  tabT.type='button';tabA.type='button';tabT.dataset.t='team';tabA.dataset.t='audit';
+  ct.insertBefore(tabT,diagTab||null);ct.insertBefore(tabA,diagTab||null);
+  ct.addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b) return;
+    var k=b.dataset.t;
+    boxT.style.display=(k==='team')?'':'none';
+    boxA.style.display=(k==='audit')?'':'none';
+    if(k==='team'||k==='audit'){
+      form.style.display='none';if(exc) exc.style.display='none';
+      if(k==='team') loadTeam(); else initAudit();
+    }
+  });
+
+  /* ---------- Equipe ---------- */
+  var team=[];
+  boxT.innerHTML=
+    '<div class="section-label" style="display:block;margin-bottom:4px;">Contas da equipe</div>'+
+    '<div class="hint" style="margin-bottom:6px;">Cada pessoa da recepção e cada profissional entra com a própria conta. Assim a Auditoria mostra <b>quem</b> fez cada ação, e uma conta pode ser desativada sem afetar as demais. Só o administrador vê esta tela.</div>'+
+    '<div class="hint" style="margin-bottom:6px;">Os logins antigos (o único da recepção e o de cada profissional) continuam valendo por enquanto, mas quem entra por eles não aparece com o nome na Auditoria. Quando todos tiverem conta individual, o acesso antigo deve ser desligado.</div>'+
+    '<div class="tm-card">'+
+      '<div class="field-row" style="align-items:flex-end;">'+
+        '<div class="field"><label>Tipo de conta</label><select id="teamRole"><option value="receptionist">Recepção</option><option value="professional">Profissional</option></select></div>'+
+        '<div class="field"><label>Nome completo</label><input type="text" id="teamName" autocomplete="off" placeholder="Nome e sobrenome da pessoa"></div>'+
+      '</div>'+
+      '<div class="field" id="teamClinicWrap" style="margin-top:10px;display:none;"><label>Agenda deste profissional</label><select id="teamClinic"></select>'+
+        '<div class="hint" style="margin-top:2px;">A conta só abre a agenda e os pacientes deste profissional. Se o profissional ainda não existe, cadastre-o antes na aba Profissionais.</div></div>'+
+      '<div class="field-row" style="align-items:flex-end;margin-top:10px;">'+
+        '<div class="field"><label>Login</label><input type="text" id="teamLogin" autocomplete="off" placeholder="ex.: maria.silva"></div>'+
+        '<div class="field"><label>Senha (mínimo 8 caracteres)</label><input type="password" id="teamPass" autocomplete="new-password"></div>'+
+      '</div>'+
+      '<div style="margin-top:12px;"><button type="button" class="btn" id="teamCreate">Criar conta</button></div>'+
+      '<div class="tm-msg" id="teamMsg"></div>'+
+    '</div>'+
+    '<div id="teamList"></div>';
+
+  function teamMsg(t,kind){var m=$('teamMsg');m.textContent=t||'';m.className='tm-msg'+(kind?' '+kind:'');}
+  function clinicName(id){try{var c=DATA.clinics.find(function(x){return x.id===id;});return c?c.name:'(perfil removido)';}catch(e){return id;}}
+  function fillClinics(){
+    var sel=$('teamClinic'),list=[];
+    try{list=activeClinics();}catch(e){}
+    sel.innerHTML=list.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>';}).join('');
+  }
+  $('teamRole').addEventListener('change',function(){
+    var pro=$('teamRole').value==='professional';
+    $('teamClinicWrap').style.display=pro?'':'none';
+    if(pro) fillClinics();
+  });
+
+  async function loadTeam(){
+    var c=db(),list=$('teamList');
+    if(!isAdmin()){list.innerHTML='<div class="hint">Só o administrador gerencia as contas.</div>';return;}
+    if(!c){list.innerHTML='<div class="hint">Disponível apenas com o banco online (não funciona no modo de teste local).</div>';return;}
+    list.innerHTML='<div class="hint">Carregando contas...</div>';
+    var r=await c.from('staff_accounts').select('id,full_name,role,clinic_id,login,active,created_at').order('full_name');
+    if(r.error){
+      list.innerHTML='<div class="hint">Não consegui carregar as contas: '+esc(r.error.message)+(r.error.code==='42P01'?' (o arquivo contas_individuais.sql ainda não foi rodado).':'')+'</div>';
+      return;
+    }
+    team=r.data||[];renderTeam();
+  }
+  function renderTeam(){
+    var list=$('teamList');
+    if(!team.length){list.innerHTML='<div class="hint">Nenhuma conta individual criada ainda.</div>';return;}
+    list.innerHTML=team.map(function(a){
+      var tipo=a.role==='professional'?('Profissional · '+clinicName(a.clinic_id)):'Recepção';
+      return '<div class="tm-row'+(a.active?'':' off')+'">'+
+        '<div><div class="tm-name">'+esc(a.full_name)+'<span class="tm-chip '+(a.active?'on':'off')+'">'+(a.active?'ativa':'desativada')+'</span></div>'+
+        '<div class="tm-meta">'+esc(tipo)+' · login: '+esc(a.login)+'</div></div>'+
+        '<div class="tm-actions"><button type="button" class="btn secondary small" data-act="pass" data-id="'+esc(a.id)+'">Trocar senha</button>'+
+        '<button type="button" class="btn secondary small" data-act="toggle" data-id="'+esc(a.id)+'">'+(a.active?'Desativar':'Reativar')+'</button></div></div>';
+    }).join('');
+  }
+  $('teamList').addEventListener('click',async function(e){
+    var b=e.target.closest('button[data-act]');if(!b) return;
+    var a=team.find(function(x){return x.id===b.dataset.id;});if(!a) return;
+    var c=db();if(!c||!isAdmin()) return;
+    if(b.dataset.act==='toggle'){
+      if(a.active&&!confirm('Desativar a conta de '+a.full_name+'? Ela deixa de entrar no sistema (o histórico na Auditoria é mantido).')) return;
+      var r=await c.from('staff_accounts').update({active:!a.active}).eq('id',a.id);
+      if(r.error){teamMsg('Não consegui alterar: '+r.error.message,'err');return;}
+      teamMsg(a.active?'Conta desativada.':'Conta reativada.','ok');loadTeam();
+    }else if(b.dataset.act==='pass'){
+      var p=prompt('Nova senha para '+a.full_name+' (mínimo 8 caracteres):');
+      if(p===null) return;
+      if(p.length<8){teamMsg('A senha precisa ter pelo menos 8 caracteres.','err');return;}
+      var r2=await c.from('staff_accounts').update({password:p}).eq('id',a.id);
+      if(r2.error){teamMsg('Não consegui trocar a senha: '+r2.error.message,'err');return;}
+      teamMsg('Senha de '+a.full_name+' alterada. Avise a pessoa.','ok');
+    }
+  });
+  $('teamCreate').addEventListener('click',async function(){
+    var c=db();
+    if(!isAdmin()){teamMsg('Só o administrador cria contas.','err');return;}
+    if(!c){teamMsg('Disponível apenas com o banco online.','err');return;}
+    var role=$('teamRole').value,name=$('teamName').value.trim().replace(/\s+/g,' '),login=$('teamLogin').value.trim(),pass=$('teamPass').value;
+    var clinic=role==='professional'?$('teamClinic').value:null;
+    if(name.length<3||name.indexOf(' ')<0){teamMsg('Informe o nome completo (nome e sobrenome).','err');return;}
+    if(!/^[A-Za-z0-9._-]{3,}$/.test(login)){teamMsg('O login precisa ter 3 ou mais caracteres, só letras, números, ponto, hífen ou sublinhado (sem espaços).','err');return;}
+    if(pass.length<8){teamMsg('A senha precisa ter pelo menos 8 caracteres.','err');return;}
+    if(role==='professional'&&!clinic){teamMsg('Escolha a agenda do profissional.','err');return;}
+    var btn=$('teamCreate');btn.disabled=true;teamMsg('Criando...');
+    try{
+      var r=await c.from('staff_accounts').insert({full_name:name,role:role,clinic_id:clinic,login:login,password:pass});
+      if(r.error){
+        teamMsg(r.error.code==='23505'?'Esse login já está em uso. Escolha outro.':('Não consegui criar a conta: '+r.error.message),'err');
+      }else{
+        $('teamName').value='';$('teamLogin').value='';$('teamPass').value='';
+        teamMsg('Conta criada. A pessoa entra pela tela de login normal, escolhendo '+(role==='professional'?'"Profissional" e a agenda dela.':'"Recepção".'),'ok');
+        loadTeam();
+      }
+    }catch(e){teamMsg('Erro: '+(e.message||e),'err');}
+    btn.disabled=false;
+  });
+
+  /* ---------- Auditoria ---------- */
+  var PAGE=100,auRows=[],auFrom=0,auQuery=null,auInit=false;
+  boxA.innerHTML=
+    '<div class="section-label" style="display:block;margin-bottom:4px;">Auditoria</div>'+
+    '<div class="hint" style="margin-bottom:6px;">Registro de quem alterou e de quem abriu cada ficha. Só o administrador enxerga, e o registro não pode ser editado nem apagado. Ele não guarda diagnósticos nem dados pessoais: só quem fez, quando, em qual ficha e quais campos mudaram.</div>'+
+    '<div class="au-filters">'+
+      '<div class="field-row" style="align-items:flex-end;">'+
+        '<div class="field"><label>Paciente</label><input type="text" id="auPatient" autocomplete="off" placeholder="Nome do paciente"></div>'+
+        '<div class="field"><label>Pessoa</label><select id="auActor"></select></div>'+
+      '</div>'+
+      '<div class="field-row" style="align-items:flex-end;margin-top:10px;">'+
+        '<div class="field"><label>Ação</label><select id="auAction"><option value="">Todas</option><option value="VIEW">Abriu a ficha / anexo</option><option value="UPDATE">Alterou</option><option value="INSERT">Criou</option><option value="DELETE">Excluiu</option></select></div>'+
+        '<div class="field"><label>De</label><input type="date" id="auFrom"></div>'+
+        '<div class="field"><label>Até</label><input type="date" id="auTo"></div>'+
+      '</div>'+
+      '<div style="margin-top:12px;"><button type="button" class="btn" id="auGo">Buscar</button></div>'+
+    '</div>'+
+    '<div class="au-msg" id="auMsg"></div><div class="au-wrap" id="auOut"></div>'+
+    '<div style="margin-top:10px;"><button type="button" class="btn secondary" id="auMore" style="display:none;">Mostrar mais</button></div>';
+
+  function auMsg(t,kind){var m=$('auMsg');m.textContent=t||'';m.className='au-msg'+(kind?' '+kind:'');}
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+  var TAB={patients:'a ficha do paciente',agenda_appointments:'uma consulta',patient_attachments:'um anexo',deleted_patients:'o arquivo de ficha excluída',financeiro_receivables:'uma conta a receber'};
+  var COL={name:'nome',birth:'nascimento',phone:'telefone',cpf:'CPF',address:'endereço',diagnosis:'diagnóstico',extra_info_professional:'observações do profissional',extra_info_reception:'informações da recepção',conditions:'condições',progress:'progresso',clinic_id:'profissional',guardian_patient_id:'responsável',public_patient_id:'cadastro online',status:'status',date:'data',hour:'horário',note:'observação',sinal_pago:'sinal pago',booked_by_self:'marcada pelo paciente',reschedule_history:'histórico de reagendamento',financeiro_receivable_id:'conta a receber',patient_id:'paciente',file_name:'nome do arquivo',category:'categoria',size_bytes:'tamanho',gross_value:'valor bruto',clinic_fee:'taxa',value:'valor',paid_amount:'valor pago',due_date:'vencimento',description:'descrição',payments:'pagamentos',origem_agenda:'origem na agenda',appt_id:'consulta',content_type:'tipo do arquivo',r2_key:'arquivo',uploaded_at:'data do envio'};
+  var MOT={abrir_ficha:'Abriu a ficha',imprimir:'Imprimiu a ficha',exportar:'Exportou a ficha',ver_anexo:'Abriu um anexo'};
+  function isoBr(v){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));return m?m[3]+'/'+m[2]+'/'+m[1]:String(v);}
+  function fmtVal(k,v){if(v===null||v===undefined) return '—';if(v===true) return 'sim';if(v===false) return 'não';if(k==='date'||k==='due_date') return isoBr(v);return String(v);}
+  function actorLabel(r){
+    var role={admin:'Administrador',receptionist:'Recepção',professional:'Profissional',paciente:'Paciente',sistema:'Sistema (pagamentos)',interno:'Rotina interna'}[r.actor_role]||r.actor_role||'—';
+    if(r.actor_name) return r.actor_name+' · '+role;
+    if(r.actor_role==='receptionist') return 'Recepção (login antigo, compartilhado)';
+    if(r.actor_role==='professional') return 'Profissional (login antigo)'+(r.actor_clinic?' · '+clinicName(r.actor_clinic):'');
+    return role;
+  }
+  function whatLabel(r){
+    var d=r.details||{};
+    if(r.action==='VIEW') return MOT[d.motivo]||'Abriu a ficha';
+    var v={INSERT:'Criou',UPDATE:'Alterou',DELETE:'Excluiu'}[r.action]||r.action;
+    return v+' '+(TAB[r.table_name]||r.table_name);
+  }
+  function detailLabel(r){
+    var out=[],d=r.details||{};
+    if(r.action==='UPDATE'){
+      (r.changed_cols||[]).forEach(function(k){
+        var x=d[k];
+        if(x&&typeof x==='object'&&('de' in x)) out.push((COL[k]||k)+': '+fmtVal(k,x.de)+' → '+fmtVal(k,x.para));
+        else out.push(COL[k]||k);
+      });
+      return out.length?'Campos: '+out.join('; '):'';
+    }
+    if(r.action==='VIEW') return '';
+    Object.keys(d).forEach(function(k){out.push((COL[k]||k)+': '+fmtVal(k,d[k]));});
+    return out.join('; ');
+  }
+  function patientLabel(id){
+    if(!id) return '—';
+    try{
+      var p=DATA.patients.find(function(x){return x.id===id;});if(p) return p.name;
+      var d=(DATA.deletedPatients||[]).find(function(x){return x.id===id;});if(d) return d.name+' (excluído)';
+    }catch(e){}
+    return 'Ficha '+String(id).slice(0,8)+'…';
+  }
+  function initAudit(){
+    if(!isAdmin()){auMsg('Só o administrador vê a auditoria.','err');return;}
+    var sel=$('auActor'),c=db();
+    var opts='<option value="">Todas</option><optgroup label="Contas individuais">';
+    (team||[]).forEach(function(a){opts+='<option value="'+esc(a.id)+'">'+esc(a.full_name)+'</option>';});
+    opts+='</optgroup><optgroup label="Por perfil"><option value="role:admin">Administrador</option><option value="role:receptionist">Recepção (todas)</option><option value="role:professional">Profissional (todos)</option><option value="role:paciente">Paciente</option><option value="role:sistema">Sistema (pagamentos)</option></optgroup>';
+    var prev=sel.value;sel.innerHTML=opts;sel.value=prev||'';
+    if(!c){auMsg('Disponível apenas com o banco online (não funciona no modo de teste local).','err');return;}
+    if(!team.length&&!auInit){ c.from('staff_accounts').select('id,full_name,role,clinic_id,login,active,created_at').order('full_name').then(function(r){if(r&&!r.error){team=r.data||[];initAuditOptionsOnly();}},function(){}); }
+    if(!auInit){auInit=true;runAudit(true);}
+  }
+  function initAuditOptionsOnly(){
+    var sel=$('auActor'),prev=sel.value,g=sel.querySelector('optgroup');if(!g) return;
+    g.innerHTML=team.map(function(a){return '<option value="'+esc(a.id)+'">'+esc(a.full_name)+'</option>';}).join('');sel.value=prev;
+  }
+  async function runAudit(reset){
+    var c=db();if(!c||!isAdmin()) return;
+    if(reset){auFrom=0;auRows=[];}
+    var ptxt=norm($('auPatient').value),ids=null;
+    if(ptxt){
+      ids=[];
+      try{
+        DATA.patients.forEach(function(p){if(norm(p.name).indexOf(ptxt)>=0) ids.push(p.id);});
+        (DATA.deletedPatients||[]).forEach(function(p){if(norm(p.name).indexOf(ptxt)>=0) ids.push(p.id);});
+      }catch(e){}
+      if(!ids.length){$('auOut').innerHTML='';$('auMore').style.display='none';auMsg('Nenhum paciente encontrado com esse nome.');return;}
+    }
+    var q=c.from('audit_log_view').select('*').order('at',{ascending:false}).order('id',{ascending:false}).range(auFrom,auFrom+PAGE-1);
+    if(ids) q=q.in('patient_id',ids);
+    var actor=$('auActor').value,act=$('auAction').value,df=$('auFrom').value,dt=$('auTo').value;
+    if(actor){ if(actor.indexOf('role:')===0) q=q.eq('actor_role',actor.slice(5)); else q=q.eq('actor_id',actor); }
+    if(act) q=q.eq('action',act);
+    if(df) q=q.gte('at',new Date(df+'T00:00:00').toISOString());
+    if(dt) q=q.lte('at',new Date(dt+'T23:59:59.999').toISOString());
+    auMsg('Buscando...');$('auGo').disabled=true;
+    try{
+      var r=await q;
+      if(r.error){auMsg('Não consegui buscar: '+r.error.message+(r.error.code==='42P01'?' (o arquivo auditoria.sql ainda não foi rodado).':''),'err');}
+      else{
+        var got=r.data||[];auRows=auRows.concat(got);auFrom+=got.length;
+        renderAudit();
+        $('auMore').style.display=(got.length===PAGE)?'':'none';
+        auMsg(auRows.length?(auRows.length+' registro(s) mostrado(s), do mais recente para o mais antigo.'):'Nenhum registro para esse filtro.');
+      }
+    }catch(e){auMsg('Erro: '+(e.message||e),'err');}
+    $('auGo').disabled=false;
+  }
+  function renderAudit(){
+    if(!auRows.length){$('auOut').innerHTML='';return;}
+    $('auOut').innerHTML='<table class="au-table"><thead><tr><th>Quando</th><th>Quem</th><th>O que fez</th><th>Paciente</th><th>Detalhes</th></tr></thead><tbody>'+
+      auRows.map(function(r){
+        var when=new Date(r.at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+        return '<tr><td>'+esc(when)+'</td><td>'+esc(actorLabel(r))+'</td><td>'+esc(whatLabel(r))+'</td><td>'+esc(patientLabel(r.patient_id))+'</td><td class="au-det">'+esc(detailLabel(r))+'</td></tr>';
+      }).join('')+'</tbody></table>';
+  }
+  $('auGo').addEventListener('click',function(){runAudit(true);});
+  $('auMore').addEventListener('click',function(){runAudit(false);});
+  $('auPatient').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();runAudit(true);}});
+})();
+</script>
 </body>
 </html>
