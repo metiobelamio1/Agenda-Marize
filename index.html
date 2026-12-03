@@ -12355,5 +12355,68 @@ initFinanceiro();
   $('auPatient').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();runAudit(true);}});
 })();
 </script>
+<script>
+/* v70 - Sessão da equipe: renovação silenciosa do token (Worker /session/refresh) e logout por inatividade (2 horas).
+   Só atua com admin, recepção ou profissional logado. Paciente e visitante não são afetados. */
+(function(){
+  'use strict';
+  var IDLE_MS=2*60*60*1000, TICK_MS=30*1000, LS_KEY='sc_last_activity', MSG_KEY='sc_logout_msg';
+  function staff(){ try{ return currentRole==='admin'||currentRole==='receptionist'||currentRole==='professional'; }catch(e){ return false; } }
+  function db(){ try{ return (typeof sbClient!=='undefined'&&sbClient)||window.__sbClient||null; }catch(e){ return window.__sbClient||null; } }
+
+  // Aviso depois de uma saída automática (a página recarrega ao sair; a mensagem atravessa o recarregamento).
+  try{
+    var pend=sessionStorage.getItem(MSG_KEY);
+    if(pend){ sessionStorage.removeItem(MSG_KEY); setTimeout(function(){ try{ alert(pend); }catch(e){} },600); }
+  }catch(e){}
+
+  var last=Date.now(), lastSaved=0, wasStaff=false, busy=false, fails=0;
+  function touch(){
+    var n=Date.now(); last=n;
+    if(n-lastSaved>15000){ lastSaved=n; try{ localStorage.setItem(LS_KEY,String(n)); }catch(e){} }  // vale também entre abas
+  }
+  ['pointerdown','keydown','wheel','touchstart','scroll'].forEach(function(ev){ document.addEventListener(ev,touch,{capture:true,passive:true}); });
+  var mmT=0;
+  document.addEventListener('mousemove',function(){ var n=Date.now(); if(n-mmT>5000){ mmT=n; touch(); } },{passive:true});
+  function lastActivity(){ var s=0; try{ s=Number(localStorage.getItem(LS_KEY))||0; }catch(e){} return Math.max(last,s); }
+
+  function endSession(msg){
+    try{ setPublicMode(true); }catch(e){ console.error(e); }        // mesmo caminho do botão Sair: limpa dados locais e troca para sessão anônima
+    try{ sessionStorage.setItem(MSG_KEY,msg); }catch(e){}
+    try{ if(typeof __IS_LOCAL_TEST!=='undefined'&&__IS_LOCAL_TEST) alert(msg); }catch(e){}
+  }
+  function ttlOf(tok){
+    try{ var p=JSON.parse(atob(String(tok).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); return (p.exp-p.iat)||3600; }catch(e){ return 3600; }
+  }
+
+  async function tick(){
+    if(!staff()){ wasStaff=false; fails=0; return; }
+    if(!wasStaff){ wasStaff=true; last=Date.now(); lastSaved=0; touch(); }     // acabou de entrar: conta como uso
+    if(Date.now()-lastActivity()>IDLE_MS){
+      endSession('Sessão encerrada por inatividade (2 horas). Entre novamente para continuar.');
+      return;
+    }
+    var c=db(); if(!c||busy) return;
+    busy=true;
+    try{
+      var r=await c.auth.getSession(), s=r&&r.data&&r.data.session;
+      if(!s){ if(++fails>=2) endSession('Sua sessão expirou. Entre novamente.'); return; }
+      fails=0;
+      var left=s.expires_at-Math.floor(Date.now()/1000);
+      if(left>ttlOf(s.access_token)*0.5) return;                              // renova quando passou da metade da validade
+      var t=await callWorker('/session/refresh',{method:'POST'});
+      var x=await c.auth.setSession({access_token:t.access_token,refresh_token:t.refresh_token});
+      if(x&&x.error) console.error('Renovação de sessão:',x.error.message);
+    }catch(e){
+      if(e&&e.status===401) endSession('Sua sessão expirou. Entre novamente.');
+      else if(e&&e.status===403) endSession('Seu acesso foi desativado. Fale com o administrador.');
+      else console.warn('Não consegui renovar a sessão agora (tento de novo em instantes):',e&&e.message||e);
+    }finally{ busy=false; }
+  }
+  setInterval(tick,TICK_MS);
+  ['visibilitychange','focus','online'].forEach(function(ev){ window.addEventListener(ev,function(){ tick(); }); });
+  window.__v70={tick:tick,touch:touch};
+})();
+</script>
 </body>
 </html>
