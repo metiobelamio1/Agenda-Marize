@@ -3148,6 +3148,69 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const LOCAL_TEST_MODE = (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))
   && !/[?&]online=1/.test(location.search);
 window.__LOCAL_TEST_MODE = LOCAL_TEST_MODE;
+// ---------- v71 - CAPTCHA (Cloudflare Turnstile) no login anônimo do paciente ----------
+// A chave abaixo é a PÚBLICA do widget (pode ficar no HTML). A chave secreta fica só no painel do Supabase.
+// Enquanto a proteção não estiver ligada no Supabase, o token é enviado e simplesmente ignorado.
+// Se o Turnstile não carregar (bloqueador de anúncios, rede restrita), o login segue sem token: funciona
+// com a proteção desligada e é recusado pelo Supabase quando ela estiver ligada.
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGeHJkfrbFP1OBZv';
+let __tsScript = null;
+function __loadTurnstile(){
+  if(window.turnstile) return Promise.resolve();
+  if(!__tsScript){
+    __tsScript = new Promise(function(res, rej){
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = function(){ res(); };
+      s.onerror = function(){ __tsScript = null; rej(new Error('Turnstile não carregou')); };
+      document.head.appendChild(s);
+    });
+  }
+  return __tsScript;
+}
+function __getCaptchaToken(){
+  return __loadTurnstile().then(function(){ return new Promise(function(resolve, reject){
+    let host = document.getElementById('tsHost');
+    if(!host){
+      host = document.createElement('div'); host.id = 'tsHost';
+      host.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483000;';
+      document.body.appendChild(host);
+    }
+    host.innerHTML = '';
+    let wid = null, done = false, timer = null;
+    function finish(fn, v){
+      if(done) return; done = true; clearTimeout(timer);
+      try{ if(wid !== null) window.turnstile.remove(wid); }catch(e){}
+      host.innerHTML = ''; fn(v);
+    }
+    timer = setTimeout(function(){ finish(reject, new Error('Verificação demorou demais')); }, 25000);
+    try{
+      wid = window.turnstile.render(host, {
+        sitekey: TURNSTILE_SITE_KEY,
+        appearance: 'interaction-only',   // só aparece na tela se o Cloudflare precisar de um clique
+        callback: function(tok){ finish(resolve, tok); },
+        'error-callback': function(){ finish(reject, new Error('Falha na verificação')); },
+        'timeout-callback': function(){ finish(reject, new Error('Verificação expirou')); }
+      });
+    }catch(e){ finish(reject, e); }
+  }); });
+}
+function __installCaptcha(client){
+  try{
+    const orig = client.auth.signInAnonymously.bind(client.auth);
+    client.auth.signInAnonymously = async function(credentials){
+      let token = null;
+      try{ token = await __getCaptchaToken(); }
+      catch(e){ console.warn('CAPTCHA indisponível; tentando entrar sem ele:', (e && e.message) || e); }
+      const c = credentials || {};
+      const opts = Object.assign({}, c.options || {});
+      if(token) opts.captchaToken = token;
+      return orig(Object.assign({}, c, { options: opts }));
+    };
+  }catch(e){ console.error('Falha ao instalar o CAPTCHA', e); }
+}
+
 let sbClient = null;
 // Só uma sessão de ADMIN pode gravar login/senha/PIN no banco. Antes, qualquer
 // sessão (paciente, recepção) regravava esses campos com os padrões locais
@@ -3158,6 +3221,7 @@ try{
   if(!LOCAL_TEST_MODE && window.supabase && window.supabase.createClient){
     sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     window.__sbClient = sbClient; // reaproveitado pelo módulo financeiro, que roda em outro IIFE
+    __installCaptcha(sbClient);   // v71: CAPTCHA no login anônimo (todas as chamadas a signInAnonymously passam por aqui)
   }
 }catch(e){ console.error('Falha ao iniciar cliente Supabase', e); }
 
