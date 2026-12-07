@@ -8354,6 +8354,13 @@ document.getElementById('bookForm').addEventListener('submit', async (e)=>{
   const signalInfo = (window.FinanceiroAPI && window.FinanceiroAPI.getSignalInfo)
     ? window.FinanceiroAPI.getSignalInfo(selectedPublicClinicId)
     : { required: false };
+  if(signalInfo.misconfigured){
+    // v72: nunca confirma de graça um horário de quem exige sinal. Bloqueia e avisa a clínica pelo console.
+    console.error('Agendamento público bloqueado: sinal exigido, mas valor da consulta / % de sinal não configurados.', selectedPublicClinicId);
+    alert('O agendamento online deste profissional está temporariamente indisponível. Entre em contato com a clínica para marcar o seu horário.');
+    if(submitBtn) submitBtn.disabled = false;
+    return;
+  }
   const initialStatus = signalInfo.required ? 'aguardando_pagamento' : 'agendado';
   const newPublicAppt = {id:uid(), patientId:targetPatientId, clinicId:selectedPublicClinicId, date, hour, status:initialStatus, note, procedures, bookedBySelf};
   DATA.appointments.push(newPublicAppt);
@@ -9209,35 +9216,48 @@ function rowToRecurring(r){
 // recebido, pagamento parcial, editar, excluir, ativar/desativar
 // recorrência, mural de funcionalidades, etc).
 async function reconcileFinTable(table, localList, mapFn){
-  if(!sbClient) return;
+  if(!sbClient) return false;
+  let ok = true;
   try{
     const rows = localList.map(mapFn);
     if(rows.length){
       const { error } = await sbClient.from(table).upsert(rows);
-      if(error) console.error('Falha ao sincronizar ' + table, error);
+      if(error){ ok = false; console.error('Falha ao sincronizar ' + table, error); }
     }
     const { data: remoteRows, error: selErr } = await sbClient.from(table).select('id');
-    if(selErr){ console.error('Falha ao buscar ids remotos de ' + table, selErr); return; }
+    if(selErr){ console.error('Falha ao buscar ids remotos de ' + table, selErr); return false; }
     const localIds = new Set(localList.map(x=>x.id));
     const toDelete = (remoteRows || []).map(r=>r.id).filter(id=>!localIds.has(id));
     if(toDelete.length){
       const { error: delErr } = await sbClient.from(table).delete().in('id', toDelete);
-      if(delErr) console.error('Falha ao excluir registros removidos de ' + table, delErr);
+      if(delErr){ ok = false; console.error('Falha ao excluir registros removidos de ' + table, delErr); }
     }
-  }catch(e){ console.error('Falha ao sincronizar ' + table + ' com o Supabase', e); }
+  }catch(e){ ok = false; console.error('Falha ao sincronizar ' + table + ' com o Supabase', e); }
+  return ok;
 }
+// v72: trava de segurança. Os dados locais (que podem estar vazios ou antigos, por exemplo depois de sair
+// do sistema) NUNCA são enviados ao servidor antes de o sistema ter conseguido LER o que já está lá.
+// Sem isso, uma leitura que falhasse parecia "servidor vazio" e os valores padrão sobrescreviam a configuração.
+let finCloudReady = false;
 function syncFinanceiroToSupabase(){
-  if(!sbClient) return;
-  reconcileFinTable('financeiro_clinics', DATA.clinics, finClinicToRow);
-  reconcileFinTable('financeiro_receivables', DATA.receivables, receivableToRow);
-  reconcileFinTable('financeiro_expenses', DATA.expenses, expenseToRow);
-  reconcileFinTable('financeiro_recurring_expenses', DATA.recurringExpenses, recurringToRow);
+  if(!sbClient) return Promise.resolve([]);
+  if(!finCloudReady){
+    console.warn('Financeiro: envio ao servidor adiado (ainda não li o que já está salvo lá).');
+    return Promise.resolve([]);
+  }
+  return Promise.all([
+    reconcileFinTable('financeiro_clinics', DATA.clinics, finClinicToRow),
+    reconcileFinTable('financeiro_receivables', DATA.receivables, receivableToRow),
+    reconcileFinTable('financeiro_expenses', DATA.expenses, expenseToRow),
+    reconcileFinTable('financeiro_recurring_expenses', DATA.recurringExpenses, recurringToRow)
+  ]);
 }
 // Na primeira sincronização (tabelas Supabase ainda vazias), os dados locais
 // já acumulados sobem como semente inicial, em vez de a nuvem vazia apagar
 // o que já existia. Depois disso, a nuvem passa a mandar.
 async function loadFinanceiroFromSupabase(){
   if(!sbClient) return;
+  finCloudReady = false;
   try{
     const [clinicsRes, recvRes, expRes, recRes] = await Promise.all([
       sbClient.from('financeiro_clinics').select('*'),
@@ -9245,6 +9265,12 @@ async function loadFinanceiroFromSupabase(){
       sbClient.from('financeiro_expenses').select('*'),
       sbClient.from('financeiro_recurring_expenses').select('*'),
     ]);
+    // v72: leitura que FALHOU não é "servidor vazio". Nesse caso não envia nem apaga nada nesta sessão.
+    const falhou = [clinicsRes, recvRes, expRes, recRes].find(r => r && r.error);
+    if(falhou){
+      console.error('Financeiro: não consegui ler do servidor. Nada será enviado nem apagado nesta sessão.', falhou.error);
+      return;
+    }
     const remoteHasData = (clinicsRes.data && clinicsRes.data.length) || (recvRes.data && recvRes.data.length) ||
       (expRes.data && expRes.data.length) || (recRes.data && recRes.data.length);
     if(remoteHasData){
@@ -9252,7 +9278,9 @@ async function loadFinanceiroFromSupabase(){
       if(recvRes.data) DATA.receivables = recvRes.data.map(rowToReceivable);
       if(expRes.data) DATA.expenses = expRes.data.map(rowToExpense);
       if(recRes.data) DATA.recurringExpenses = recRes.data.map(rowToRecurring);
+      finCloudReady = true;
     } else {
+      finCloudReady = true;        // servidor realmente vazio (leitura sem erro): os dados locais sobem como semente
       syncFinanceiroToSupabase();
     }
   }catch(e){ console.error('Falha ao buscar financeiro no Supabase', e); }
@@ -9282,7 +9310,7 @@ async function saveData(){
   try{
     await storageAPI.set(STORAGE_KEY, JSON.stringify(DATA), false);
   }catch(e){ console.error('Falha ao salvar dados na nuvem', e); }
-  syncFinanceiroToSupabase();
+  return syncFinanceiroToSupabase();
 }
 // Ponte só de NOMES com o módulo da Agenda (ver publishClinicNamesToWindow
 // lá, e o comentário no topo deste IIFE). A Agenda é a única tela onde dá
@@ -11165,7 +11193,23 @@ function readSettingsFormIntoData(){
   });
 }
 
+// v73: a configuração financeira é ligada ao profissional da agenda pelo id. Profissionais cadastrados depois na
+// agenda não ganhavam linha no financeiro e ficavam sem como configurar o sinal. Agora entram automaticamente.
+function ensureClinicsFromAgenda(){
+  const names = window.__agendaClinicNames;
+  if(!names || typeof names !== 'object') return false;
+  const inativas = window.__agendaClinicActive || {};
+  let added = false;
+  Object.keys(names).forEach(id=>{
+    if(DATA.clinics.some(c=>c.id === id)) return;
+    DATA.clinics.push(ensureClinicShape({ id, name: names[id] || id, feePercent: 0, feeFixed: 0, sessionValue: 0, signalPercent: 0,
+      active: inativas[id] !== false }));
+    added = true;
+  });
+  return added;
+}
 document.getElementById('openSettingsBtn').addEventListener('click', ()=>{
+  try{ if(typeof currentRole !== 'undefined' && currentRole === 'admin') ensureClinicsFromAgenda(); }catch(e){ console.error(e); }
   renderSettingsForm();
   document.getElementById('settingsOverlay').classList.add('active');
 });
@@ -11179,9 +11223,32 @@ document.getElementById('settingsOverlay').addEventListener('click', async e=>{
     document.getElementById('settingsOverlay').classList.remove('active');
   }
 });
-document.getElementById('settingsSaveBtn').addEventListener('click', ()=>{
+// v72: depois de gravar, LÊ de volta do servidor e compara. Se não bater, avisa em vez de fechar como se tivesse salvo.
+async function verifyClinicConfigSaved(){
+  if(!sbClient) return '';   // modo de teste local
+  try{ if(typeof currentRole !== 'undefined' && currentRole !== 'admin') return 'Só o administrador consegue gravar estas configurações no servidor. Entre como administrador.'; }catch(e){}
+  try{
+    const { data, error } = await sbClient.from('financeiro_clinics').select('id,session_value,signal_percent');
+    if(error) return 'Não consegui conferir no servidor: ' + error.message;
+    const rem = {}; (data || []).forEach(r => { rem[r.id] = r; });
+    const bad = DATA.clinics.filter(c => c.active !== false).filter(c => {
+      const r = rem[c.id];
+      return !r || Number(r.session_value || 0) !== Number(c.sessionValue || 0) || Number(r.signal_percent || 0) !== Number(c.signalPercent || 0);
+    }).map(c => c.name);
+    return bad.length ? ('Os valores de ' + bad.join(', ') + ' NÃO foram gravados no servidor. Tente salvar de novo; se repetir, saia e entre outra vez no sistema.') : '';
+  }catch(e){ return 'Erro ao conferir o que foi salvo: ' + (e.message || e); }
+}
+document.getElementById('settingsSaveBtn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('settingsSaveBtn');
   readSettingsFormIntoData();
-  saveData();
+  btn.disabled = true;
+  try{ await saveData(); }catch(e){ console.error(e); }
+  const problema = await verifyClinicConfigSaved();
+  btn.disabled = false;
+  if(problema){
+    alert(problema + '\n\nA tela foi mantida aberta para você tentar de novo.');
+    return;
+  }
   syncRecurringExpenses();
   document.getElementById('settingsOverlay').classList.remove('active');
   updateRecvFeePreview();
@@ -11442,7 +11509,11 @@ function getSignalInfo(clinicId){
   const active = !!(clinic && clinicFeatureActive(clinic, 'sinalPix'));
   const required = active && sessionValue > 0 && signalPercent > 0;
   const signalValue = required ? Number((sessionValue * signalPercent / 100).toFixed(2)) : 0;
-  return { required, sessionValue, signalPercent, signalValue };
+  // v72: "exigir sinal" marcado, mas valor da consulta ou % de sinal em branco = configuração incompleta.
+  // v73: profissional que nem existe na configuração financeira (ex.: cadastrado depois na agenda) também conta como
+  // "não configurado": o agendamento online fica bloqueado até o administrador definir o sinal (ou desmarcar "Exigir sinal via Pix").
+  const misconfigured = !clinic || (active && !required);
+  return { required, misconfigured, sessionValue, signalPercent, signalValue };
 }
 
 // Cria o lançamento "a receber" do sinal, com status pendente, assim que o
@@ -12319,8 +12390,8 @@ initFinanceiro();
 
   function auMsg(t,kind){var m=$('auMsg');m.textContent=t||'';m.className='au-msg'+(kind?' '+kind:'');}
   function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
-  var TAB={patients:'a ficha do paciente',agenda_appointments:'uma consulta',patient_attachments:'um anexo',deleted_patients:'o arquivo de ficha excluída',financeiro_receivables:'uma conta a receber'};
-  var COL={name:'nome',birth:'nascimento',phone:'telefone',cpf:'CPF',address:'endereço',diagnosis:'diagnóstico',extra_info_professional:'observações do profissional',extra_info_reception:'informações da recepção',conditions:'condições',progress:'progresso',clinic_id:'profissional',guardian_patient_id:'responsável',public_patient_id:'cadastro online',status:'status',date:'data',hour:'horário',note:'observação',sinal_pago:'sinal pago',booked_by_self:'marcada pelo paciente',reschedule_history:'histórico de reagendamento',financeiro_receivable_id:'conta a receber',patient_id:'paciente',file_name:'nome do arquivo',category:'categoria',size_bytes:'tamanho',gross_value:'valor bruto',clinic_fee:'taxa',value:'valor',paid_amount:'valor pago',due_date:'vencimento',description:'descrição',payments:'pagamentos',origem_agenda:'origem na agenda',appt_id:'consulta',content_type:'tipo do arquivo',r2_key:'arquivo',uploaded_at:'data do envio'};
+  var TAB={financeiro_clinics:'a configuração financeira do profissional',patients:'a ficha do paciente',agenda_appointments:'uma consulta',patient_attachments:'um anexo',deleted_patients:'o arquivo de ficha excluída',financeiro_receivables:'uma conta a receber'};
+  var COL={session_value:'valor da consulta',signal_percent:'% de sinal',fee_percent:'% de taxa',fee_fixed:'taxa fixa (R$)',active:'ativo',name:'nome',birth:'nascimento',phone:'telefone',cpf:'CPF',address:'endereço',diagnosis:'diagnóstico',extra_info_professional:'observações do profissional',extra_info_reception:'informações da recepção',conditions:'condições',progress:'progresso',clinic_id:'profissional',guardian_patient_id:'responsável',public_patient_id:'cadastro online',status:'status',date:'data',hour:'horário',note:'observação',sinal_pago:'sinal pago',booked_by_self:'marcada pelo paciente',reschedule_history:'histórico de reagendamento',financeiro_receivable_id:'conta a receber',patient_id:'paciente',file_name:'nome do arquivo',category:'categoria',size_bytes:'tamanho',gross_value:'valor bruto',clinic_fee:'taxa',value:'valor',paid_amount:'valor pago',due_date:'vencimento',description:'descrição',payments:'pagamentos',origem_agenda:'origem na agenda',appt_id:'consulta',content_type:'tipo do arquivo',r2_key:'arquivo',uploaded_at:'data do envio'};
   var MOT={abrir_ficha:'Abriu a ficha',imprimir:'Imprimiu a ficha',exportar:'Exportou a ficha',ver_anexo:'Abriu um anexo'};
   function isoBr(v){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));return m?m[3]+'/'+m[2]+'/'+m[1]:String(v);}
   function fmtVal(k,v){if(v===null||v===undefined) return '—';if(v===true) return 'sim';if(v===false) return 'não';if(k==='date'||k==='due_date') return isoBr(v);return String(v);}
