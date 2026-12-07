@@ -8371,7 +8371,11 @@ document.getElementById('bookForm').addEventListener('submit', async (e)=>{
       console.error('Falha ao reservar o horário no banco', apptErr);
       document.getElementById('bookOverlay').classList.remove('active');
       await loadMyPublicDataFromSupabase();
-      alert(apptErr.code === '23505' ? 'Esse horário acabou de ser ocupado. Escolha outro, por favor.' : 'Não foi possível reservar esse horário agora. Tente novamente.');
+      // v74: mensagens para as recusas da regra do sinal no banco (sinal_no_banco.sql)
+      alert(apptErr.code === '23505' ? 'Esse horário acabou de ser ocupado. Escolha outro, por favor.'
+        : apptErr.hint === 'sinal_nao_configurado' ? 'O agendamento online deste profissional está temporariamente indisponível. Entre em contato com a clínica para marcar o seu horário.'
+        : apptErr.hint === 'sinal_obrigatorio' ? 'As condições de pagamento deste profissional foram atualizadas. Recarregue a página e tente de novo.'
+        : 'Não foi possível reservar esse horário agora. Tente novamente.');
       renderBookingScreen();
       return;
     }
