@@ -3096,7 +3096,7 @@ function scrubLocalPersonalData(){
 const __SS_STAFF = 'sc_staff_tab', __SS_PP = 'sc_pp';
 function __jwtClaims(tok){ try{ return JSON.parse(atob(String(tok).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch(e){ return null; } }
 function __markStaffTab(role, clinicId){ try{ sessionStorage.setItem(__SS_STAFF, JSON.stringify({ role: role, clinicId: clinicId || null })); }catch(e){} }
-function __clearStaffTab(){ try{ sessionStorage.removeItem(__SS_STAFF); sessionStorage.removeItem(__SS_PP); }catch(e){} }
+function __clearStaffTab(){ try{ sessionStorage.removeItem(__SS_STAFF); sessionStorage.removeItem(__SS_PP); sessionStorage.removeItem('sc_nav'); }catch(e){} }
 // Devolve {role, clinicId} se ESTA aba tinha login de equipe e a sessão do Supabase continua válida; senão null.
 function __restorableStaff(session){
   try{
@@ -3119,6 +3119,29 @@ function __resetStaffUI(){
   try{ fillSettingsForm(); renderAgenda(); renderPatientList(); renderPatientDetail(); renderAvailabilityPanel(); renderAlerts(); }catch(e){ console.error(e); }
 }
 async function __waitFinanceiro(ms){ const t0 = Date.now(); while(!(window.FinanceiroAPI && window.FinanceiroAPI.syncAfterProfessionalLogin) && Date.now() - t0 < (ms || 4000)) await new Promise(r=>setTimeout(r,100)); }
+// v76 — ao atualizar a página, a equipe volta à MESMA tela (aba, profissional, paciente aberto e aba das Configurações).
+function __saveNav(){
+  try{
+    if(typeof publicMode === 'undefined' || publicMode || !currentRole) return;
+    const cfg = document.querySelector('.cfg-tabs button.on');
+    sessionStorage.setItem('sc_nav', JSON.stringify({ panel: currentPanelName, clinic: adminClinicId, patient: selectedPatientId || null, cfg: cfg ? cfg.dataset.t : null }));
+  }catch(e){}
+}
+function __restoreNav(){
+  let nav = null; try{ nav = JSON.parse(sessionStorage.getItem('sc_nav') || 'null'); }catch(e){}
+  if(!nav) return;
+  if(nav.clinic && currentRole !== 'professional' && activeClinics().find(c=>c.id === nav.clinic)) adminClinicId = nav.clinic;
+  if(nav.patient && DATA.patients.find(p=>p.id === nav.patient)) selectedPatientId = nav.patient;
+  if(nav.panel && nav.panel !== currentPanelName && panelAllowedForRole(nav.panel)){
+    const b = document.querySelector('nav.tabs button[data-panel="' + nav.panel + '"]');
+    if(b) b.click(); else showPanel(nav.panel);        // pelo clique, para os outros módulos (financeiro etc.) reagirem como sempre
+    historyMarkPanel(nav.panel, true);
+  }
+  try{ renderAdminClinicTabs(); renderAgenda(); renderPatientList(); renderPatientDetail(); renderAvailabilityPanel(); }catch(e){ console.error(e); }
+  if(nav.panel === 'settings' && nav.cfg){ const t = document.querySelector('.cfg-tabs button[data-t="' + nav.cfg + '"]'); if(t) t.click(); }
+}
+document.addEventListener('click', ()=>{ setTimeout(__saveNav, 0); }, true);
+window.addEventListener('pagehide', __saveNav);
 function reloadAfterLogout(){ /* v75: não recarrega mais a página ao sair; a limpeza é feita na memória e na tela */ }
 
 const DEFAULT_CLINICS = [
@@ -4423,6 +4446,7 @@ async function restoreStaffSessionIfAny(){
     currentRole = role;
     setPublicMode(false);
     renderPatientList();
+    try{ __restoreNav(); }catch(e){ console.error('Não consegui devolver a tela em que você estava', e); }   // v76
   }catch(e){
     console.error('Não consegui restaurar o login ao atualizar a página', e);
     currentRole = null; adminCredsWritable = false; __clearStaffTab();
