@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<style>html.restoring-staff body{visibility:hidden}</style>
+<script>try{ if(sessionStorage.getItem('sc_staff_tab')){ document.documentElement.classList.add('restoring-staff'); setTimeout(function(){ document.documentElement.classList.remove('restoring-staff'); },15000); } }catch(e){}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>[MODELO/TESTE] Adrielle Dias · Fisioterapia</title>
@@ -3060,6 +3062,11 @@ function clearPersonalDataInMemory(){
   if(__IS_LOCAL_TEST) return;
   DATA.patients = []; DATA.deletedPatients = []; DATA.appointments = [];
   if(DATA.publicPatients) DATA.publicPatients = [];
+  // v75: como a página não recarrega mais ao sair, tira da memória também as senhas/PIN carregados para o administrador
+  try{
+    if(Array.isArray(DATA.clinics)) DATA.clinics.forEach(c=>{ delete c.password; delete c.receptionPassword; });
+    if(DATA.settings) ['accessPin','professionalPassword','receptionPassword'].forEach(f=>{ delete DATA.settings[f]; });
+  }catch(e){}
 }
 function wipeLocalPersonalData(){
   if(__IS_LOCAL_TEST) return;
@@ -3083,7 +3090,36 @@ function scrubLocalPersonalData(){
     });
   }catch(e){ console.error('Falha ao limpar a cópia local', e); }
 }
-function reloadAfterLogout(){ if(!__IS_LOCAL_TEST){ try{ location.reload(); }catch(e){} } }
+// v75 — manter o login ao atualizar a página (F5) e sair SEM recarregar a página.
+// O login de cada aba é lembrado só nesta aba (sessionStorage): atualizar mantém, fechar a aba/navegador pede login de
+// novo (como na regra de LGPD da v68). Nada de dado de paciente é gravado no disco por causa disso.
+const __SS_STAFF = 'sc_staff_tab', __SS_PP = 'sc_pp';
+function __jwtClaims(tok){ try{ return JSON.parse(atob(String(tok).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch(e){ return null; } }
+function __markStaffTab(role, clinicId){ try{ sessionStorage.setItem(__SS_STAFF, JSON.stringify({ role: role, clinicId: clinicId || null })); }catch(e){} }
+function __clearStaffTab(){ try{ sessionStorage.removeItem(__SS_STAFF); sessionStorage.removeItem(__SS_PP); }catch(e){} }
+// Devolve {role, clinicId} se ESTA aba tinha login de equipe e a sessão do Supabase continua válida; senão null.
+function __restorableStaff(session){
+  try{
+    if(!session) return null;
+    const raw = sessionStorage.getItem(__SS_STAFF); if(!raw) return null;
+    const f = JSON.parse(raw), c = __jwtClaims(session.access_token); if(!c || !f) return null;
+    if(['admin','receptionist','professional'].indexOf(c.app_role) < 0 || c.app_role !== f.role) return null;
+    if(c.app_role === 'professional' && String(c.clinic_id || '') !== String(f.clinicId || '')) return null;
+    if(!(c.exp > Date.now()/1000 + 30)) return null;                                     // token vencido
+    const last = Number(localStorage.getItem('sc_last_activity')) || 0;
+    if(last && Date.now() - last > 2*60*60*1000) return null;                            // parado há mais de 2 h
+    return { role: c.app_role, clinicId: c.clinic_id || null };
+  }catch(e){ return null; }
+}
+// Limpa da TELA e da memória tudo que era da equipe (sem recarregar a página).
+function __resetStaffUI(){
+  try{ selectedPatientId = null; }catch(e){}
+  try{ document.querySelectorAll('[id$="Overlay"].active').forEach(e=>e.classList.remove('active')); }catch(e){}
+  try{ if(window.FinanceiroAPI && window.FinanceiroAPI.clearFinanceiroMemory) window.FinanceiroAPI.clearFinanceiroMemory(); }catch(e){}
+  try{ fillSettingsForm(); renderAgenda(); renderPatientList(); renderPatientDetail(); renderAvailabilityPanel(); renderAlerts(); }catch(e){ console.error(e); }
+}
+async function __waitFinanceiro(ms){ const t0 = Date.now(); while(!(window.FinanceiroAPI && window.FinanceiroAPI.syncAfterProfessionalLogin) && Date.now() - t0 < (ms || 4000)) await new Promise(r=>setTimeout(r,100)); }
+function reloadAfterLogout(){ /* v75: não recarrega mais a página ao sair; a limpeza é feita na memória e na tela */ }
 
 const DEFAULT_CLINICS = [
   {id:'clinic1', name:'Profissional 1', specialty:'Fisioterapia', specialtyTags:['Fisioterapia'], procedures:[], start:'07:00', end:'19:00', login:'profissional1', password:__DEF_PWD},
@@ -3918,10 +3954,13 @@ function isPatientSupabaseMode(){ return !!sbClient && !currentRole; }
 // Garante uma sessão ANÔNIMA (reaproveita a existente; descarta sessão de equipe esquecida no aparelho).
 async function ensureAnonSession(){
   if(!sbClient) return;
+  if(window.__anonSwitch){ try{ await window.__anonSwitch; }catch(e){} }   // v75: uma troca de sessão pode estar em andamento
   try{
     const { data } = await sbClient.auth.getSession();
     const s = data && data.session;
     if(!s || !(s.user && s.user.is_anonymous)){
+      if(s && __restorableStaff(s)) return;   // v75: login da equipe desta aba continua valendo ao atualizar a página
+      document.documentElement.classList.remove('restoring-staff');   // v75: não há login a restaurar; mostra a tela pública já
       if(s) await sbClient.auth.signOut();
       await sbClient.auth.signInAnonymously();
     }
@@ -4307,6 +4346,10 @@ async function loadData(){
     const sres = await storageAPI.get(SESSION_KEY, false);
     if(sres && sres.value){
       const sp = JSON.parse(sres.value);
+      // v75: a cópia local dos pacientes é apagada ao abrir o site; o cadastro do paciente desta aba fica em sessionStorage
+      if(sp && sp.publicPatientId && !DATA.publicPatients.find(p=>p.id===sp.publicPatientId)){
+        try{ const raw = sessionStorage.getItem(__SS_PP); if(raw){ const r = JSON.parse(raw); if(r && r.id === sp.publicPatientId) DATA.publicPatients.push(r); } }catch(e){}
+      }
       if(sp && sp.publicPatientId && DATA.publicPatients.find(p=>p.id===sp.publicPatientId)){
         loggedPublicPatientId = sp.publicPatientId;
         if(sp.specialty) selectedSpecialty = sp.specialty;
@@ -4334,12 +4377,61 @@ async function loadData(){
   if(isPatientSupabaseMode() && loggedPublicPatientId){
     let sessaoOk = false;
     try{ const r = await sbClient.rpc('patient_session_ok', { p_public_patient_id: loggedPublicPatientId }); sessaoOk = !!(r && r.data); }catch(e){}
-    if(!sessaoOk){ loggedPublicPatientId = null; loggedPatientId = null; try{ saveSession(); }catch(e){} }
+    if(!sessaoOk){ loggedPublicPatientId = null; loggedPatientId = null; try{ saveSession(); }catch(e){} try{ sessionStorage.removeItem(__SS_PP); }catch(e){} }
     else { await loadMyPublicDataFromSupabase(); }
   }
   await loadPublicSignalConfig();
   adminClinicId = firstActiveClinicId();
   init();
+  await restoreStaffSessionIfAny();   // v75
+}
+// v75: depois de atualizar a página, devolve a equipe ao ponto em que estava (carrega tudo de novo do servidor).
+async function restoreStaffSessionIfAny(){
+  try{
+    if(!sbClient) return;
+    const { data } = await sbClient.auth.getSession();
+    const info = __restorableStaff(data && data.session);
+    if(!info) { try{ if(sessionStorage.getItem(__SS_STAFF)) __clearStaffTab(); }catch(e){} return; }
+    const role = info.role;
+    if(role === 'admin'){
+      adminCredsWritable = true;
+      await loadAgendaConfigFromSupabase();
+      fillSettingsForm();
+      try{ await storageAPI.set(STORE_KEY, JSON.stringify(DATA), false); }catch(e){ console.error(e); }
+      await loadPatientsFromSupabase();
+      await loadAppointmentsFromSupabase();
+      await loadAvailabilityFromSupabase();
+      await loadDeletedPatientsFromSupabase();
+      await reconcilePatientProgress();
+      await __waitFinanceiro();
+      if(window.FinanceiroAPI && window.FinanceiroAPI.syncAfterProfessionalLogin){ await window.FinanceiroAPI.syncAfterProfessionalLogin(); }
+    } else if(role === 'receptionist'){
+      await loadPublicClinicsAndSettings();
+      await loadPatientsFromSupabase();
+      await loadAppointmentsFromSupabase();
+      await loadAvailabilityFromSupabase();
+      if(!activeClinics().find(c=>c.id===adminClinicId)) adminClinicId = firstActiveClinicId();
+    } else {
+      await loadPublicClinicsAndSettings();
+      const mine = DATA.clinics.find(c=>c.id===info.clinicId);
+      if(!mine || mine.active === false) throw new Error('profissional inativo');
+      await loadPatientsFromSupabase();
+      await loadAppointmentsFromSupabase();
+      await loadAvailabilityFromSupabase();
+      adminClinicId = info.clinicId;
+    }
+    currentRole = role;
+    setPublicMode(false);
+    renderPatientList();
+  }catch(e){
+    console.error('Não consegui restaurar o login ao atualizar a página', e);
+    currentRole = null; adminCredsWritable = false; __clearStaffTab();
+    try{ clearPersonalDataInMemory(); wipeLocalPersonalData(); }catch(e2){}
+    try{ window.__anonSwitch = switchToAnonymousSupabaseSession().then(()=>{}, ()=>{}); }catch(e2){}
+    try{ setPublicMode(true); }catch(e2){}
+  }finally{
+    document.documentElement.classList.remove('restoring-staff');
+  }
 }
 async function saveData(){
   try{ await storageAPI.set(STORE_KEY, JSON.stringify(DATA), false); }
@@ -4742,15 +4834,18 @@ function setPublicMode(on){
       // pertencia à sessão antiga e faria "validar o seu cadastro" falhar. Zera para o paciente entrar de novo.
       reschedulingApptId = null; loggedPublicPatientId = null; loggedPatientId = null; selectedSpecialty = null; selectedPublicClinicId = null;
       try{ saveSession(); }catch(e){}
-      // v68 — LGPD: ao sair, apaga do navegador a cópia local de pacientes, agenda e finanças e recarrega a página limpa
+      // v68 — LGPD: ao sair, apaga do navegador a cópia local de pacientes, agenda e finanças.
+      // v75: sem recarregar a página. Limpa memória e tela na hora; a sessão anônima nova é criada em segundo plano.
       clearPersonalDataInMemory(); wipeLocalPersonalData();
-      switchToAnonymousSupabaseSession().then(()=>{ try{ setAuthTab('login'); renderPublicArea(); }catch(e){} reloadAfterLogout(); });
+      __clearStaffTab(); __resetStaffUI();
+      window.__anonSwitch = switchToAnonymousSupabaseSession().then(()=>{ try{ setAuthTab('login'); }catch(e){} }, ()=>{});
     }
     document.getElementById('adminClinicTabs').style.display = 'none';
     currentPanelName = 'agenda';
     historyClearPanel();
     renderPublicArea();
   } else {
+    if(currentRole) __markStaffTab(currentRole, currentRole === 'professional' ? adminClinicId : null);   // v75: lembra o login desta aba
     try{ extendPermanentAvailability(); }catch(e){ console.warn('Falha ao estender disponibilidade definitiva', e); }
     document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
     document.querySelector('nav.tabs button[data-panel="agenda"]').classList.add('active');
@@ -7769,6 +7864,7 @@ async function adoptPublicPatientFromServer(pp, formId){
   const rec = { id: pp.id, name: pp.name, birth: pp.birth || '', cpf: pp.cpf || '', address: pp.address || '', phone: pp.phone || '', password: '' };
   const i = DATA.publicPatients.findIndex(p=>p.id===pp.id);
   if(i >= 0) DATA.publicPatients[i] = rec; else DATA.publicPatients.push(rec);
+  try{ sessionStorage.setItem(__SS_PP, JSON.stringify(rec)); }catch(e){}   // v75: atualizar a página mantém o paciente logado
   // Grava só localmente (não chama saveData, que tentaria sincronizar configurações com o banco).
   try{ await storageAPI.set(STORE_KEY, JSON.stringify(DATA), false); }catch(e){ console.error('Erro ao salvar', e); }
   loggedPublicPatientId = pp.id;
@@ -7918,7 +8014,9 @@ document.getElementById('logoutBtn').addEventListener('click', ()=>{
   // v68 — LGPD/segurança: ao sair, o paciente também perde a sessão anônima (que estava ligada à ficha dele) e a cópia local
   if(!__IS_LOCAL_TEST){
     clearPersonalDataInMemory(); wipeLocalPersonalData();
-    switchToAnonymousSupabaseSession().then(reloadAfterLogout, reloadAfterLogout);
+    try{ sessionStorage.removeItem(__SS_PP); }catch(e){}
+    window.__anonSwitch = switchToAnonymousSupabaseSession().then(()=>{}, ()=>{});   // v75: sem recarregar a página
+    renderPublicArea();
   }
 });
 
@@ -11628,7 +11726,7 @@ function getClinicFinanceBackup(id){
     config: (DATA.clinics || []).filter(c=>c.id===id)
   };
 }
-window.FinanceiroAPI = { getClinicFinanceBackup, registrarConsultaConcluida, desfazerConsultaConcluida, syncAfterProfessionalLogin, getSignalInfo, registrarSinalPendente, confirmarSinalPago, getReceivableInfo, atualizarCobrancaPendente, applyPublicSignalConfig };
+window.FinanceiroAPI = { getClinicFinanceBackup, registrarConsultaConcluida, desfazerConsultaConcluida, syncAfterProfessionalLogin, getSignalInfo, registrarSinalPendente, confirmarSinalPago, getReceivableInfo, atualizarCobrancaPendente, applyPublicSignalConfig, clearFinanceiroMemory };
 
 /* =========================================================
    INIT
@@ -11639,6 +11737,14 @@ window.FinanceiroAPI = { getClinicFinanceBackup, registrarConsultaConcluida, des
 // (ver syncAfterProfessionalLogin, chamado pelo módulo da agenda). Aqui no
 // carregamento inicial só monta a tela com o que já tinha localmente, pra
 // não travar nem tentar ler algo que a sessão ainda não tem permissão.
+// v75: ao sair, tira da memória e da tela os lançamentos (a página não recarrega mais). Não envia nada ao servidor.
+function clearFinanceiroMemory(){
+  try{
+    finCloudReady = false;
+    DATA.receivables = []; DATA.expenses = []; DATA.recurringExpenses = [];
+    renderReceivable(); renderReceived(); renderExpense(); renderRecurring();
+  }catch(e){ console.error(e); }
+}
 async function initFinanceiro(){
   await loadData();
   applyAgendaClinicNames();
@@ -12521,8 +12627,7 @@ initFinanceiro();
 
   function endSession(msg){
     try{ setPublicMode(true); }catch(e){ console.error(e); }        // mesmo caminho do botão Sair: limpa dados locais e troca para sessão anônima
-    try{ sessionStorage.setItem(MSG_KEY,msg); }catch(e){}
-    try{ if(typeof __IS_LOCAL_TEST!=='undefined'&&__IS_LOCAL_TEST) alert(msg); }catch(e){}
+    setTimeout(function(){ try{ alert(msg); }catch(e){} },100);   // v75: a página não recarrega mais ao sair; avisa na hora
   }
   function ttlOf(tok){
     try{ var p=JSON.parse(atob(String(tok).split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); return (p.exp-p.iat)||3600; }catch(e){ return 3600; }
