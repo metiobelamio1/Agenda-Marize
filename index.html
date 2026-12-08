@@ -3124,7 +3124,18 @@ function __saveNav(){
   try{
     if(typeof publicMode === 'undefined' || publicMode || !currentRole) return;
     const cfg = document.querySelector('.cfg-tabs button.on');
-    sessionStorage.setItem('sc_nav', JSON.stringify({ panel: currentPanelName, clinic: adminClinicId, patient: selectedPatientId || null, cfg: cfg ? cfg.dataset.t : null }));
+    // v77 — Financeiro: sub-aba, período (Hoje/Semana/Mês/Ano/Todos) e cartão de profissional de cada bloco; Disponibilidade: profissional filtrado
+    const fin = {};
+    const ft = document.querySelector('.fin-tabs button.on'); if(ft) fin.tab = ft.dataset.t;
+    document.querySelectorAll('#panel-financeiro .filters[data-filter-group]').forEach(g=>{
+      const b = g.querySelector('button.active'); if(b) (fin.ranges = fin.ranges || {})[g.dataset.filterGroup] = b.dataset.range;
+    });
+    [['receivableCards','receivable'],['receivedCards','received'],['expenseCards','expense']].forEach(p=>{
+      const c = document.querySelector('#' + p[0] + ' [data-clinic-card].active');
+      if(c && c.dataset.clinicCard !== 'all') (fin.clinics = fin.clinics || {})[p[1]] = c.dataset.clinicCard;
+    });
+    const av = document.querySelector('.avail-chips button.on');
+    sessionStorage.setItem('sc_nav', JSON.stringify({ panel: currentPanelName, clinic: adminClinicId, patient: selectedPatientId || null, cfg: cfg ? cfg.dataset.t : null, fin: fin, avail: av ? av.dataset.n : null }));
   }catch(e){}
 }
 function __restoreNav(){
@@ -3139,6 +3150,17 @@ function __restoreNav(){
   }
   try{ renderAdminClinicTabs(); renderAgenda(); renderPatientList(); renderPatientDetail(); renderAvailabilityPanel(); }catch(e){ console.error(e); }
   if(nav.panel === 'settings' && nav.cfg){ const t = document.querySelector('.cfg-tabs button[data-t="' + nav.cfg + '"]'); if(t) t.click(); }
+  // v77 — Financeiro e Disponibilidade
+  const press = sel => { try{ const e = document.querySelector(sel); if(e) e.click(); }catch(x){} };
+  if(nav.panel === 'financeiro' && nav.fin){
+    if(nav.fin.ranges) Object.keys(nav.fin.ranges).forEach(k=>press('#panel-financeiro .filters[data-filter-group="' + k + '"] button[data-range="' + nav.fin.ranges[k] + '"]'));
+    const ids = { receivable: 'receivableCards', received: 'receivedCards', expense: 'expenseCards' };
+    if(nav.fin.clinics) Object.keys(nav.fin.clinics).forEach(k=>{ if(ids[k]) press('#' + ids[k] + ' [data-clinic-card="' + nav.fin.clinics[k] + '"]'); });
+    if(nav.fin.tab) press('.fin-tabs button[data-t="' + nav.fin.tab + '"]');
+  }
+  if(nav.panel === 'availability' && nav.avail){
+    const b = [].slice.call(document.querySelectorAll('.avail-chips button')).find(x=>x.dataset.n === nav.avail); if(b) b.click();
+  }
 }
 document.addEventListener('click', ()=>{ setTimeout(__saveNav, 0); }, true);
 window.addEventListener('pagehide', __saveNav);
