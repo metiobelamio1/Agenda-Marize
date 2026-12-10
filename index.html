@@ -12529,6 +12529,7 @@ initFinanceiro();
   boxA.innerHTML=
     '<div class="section-label" style="display:block;margin-bottom:4px;">Auditoria</div>'+
     '<div class="hint" style="margin-bottom:6px;">Registro de quem alterou e de quem abriu cada ficha. Só o administrador enxerga, e o registro não pode ser editado nem apagado. Ele não guarda diagnósticos nem dados pessoais: só quem fez, quando, em qual ficha e quais campos mudaram.</div>'+
+    '<div class="au-msg" id="auHealth"></div>'+
     '<div class="au-filters">'+
       '<div class="field-row" style="align-items:flex-end;">'+
         '<div class="field"><label>Paciente</label><input type="text" id="auPatient" autocomplete="off" placeholder="Nome do paciente"></div>'+
@@ -12586,9 +12587,24 @@ initFinanceiro();
     }catch(e){}
     return 'Ficha '+String(id).slice(0,8)+'…';
   }
+  // v78: mostra quando foi o último registro gravado e avisa se a auditoria falhou (tabela audit_errors)
+  async function loadAuditHealth(){
+    var c=db(),h=$('auHealth'); if(!c||!h) return;
+    try{
+      var u=await c.from('audit_log').select('at').order('at',{ascending:false}).limit(1);
+      var since=new Date(Date.now()-30*86400000).toISOString();
+      var e=await c.from('audit_errors').select('id',{count:'exact',head:true}).gte('at',since);
+      var txt='';
+      if(u&&!u.error){ var d=u.data&&u.data[0]; txt=d?('Último registro gravado: '+new Date(d.at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'.'):'Nenhum registro gravado ainda.'; }
+      var n=(e&&!e.error)?(e.count||0):0;
+      h.className='au-msg'+(n>0?' err':'');
+      h.textContent=txt+(n>0?(' A auditoria FALHOU '+n+' vez(es) nos últimos 30 dias: avise o suporte.'):'');
+    }catch(x){}
+  }
   function initAudit(){
     if(!isAdmin()){auMsg('Só o administrador vê a auditoria.','err');return;}
     var sel=$('auActor'),c=db();
+    loadAuditHealth();
     var opts='<option value="">Todas</option><optgroup label="Contas individuais">';
     (team||[]).forEach(function(a){opts+='<option value="'+esc(a.id)+'">'+esc(a.full_name)+'</option>';});
     opts+='</optgroup><optgroup label="Por perfil"><option value="role:admin">Administrador</option><option value="role:receptionist">Recepção (todas)</option><option value="role:professional">Profissional (todos)</option><option value="role:paciente">Paciente</option><option value="role:sistema">Sistema (pagamentos)</option></optgroup>';
@@ -12651,7 +12667,7 @@ initFinanceiro();
    Só atua com admin, recepção ou profissional logado. Paciente e visitante não são afetados. */
 (function(){
   'use strict';
-  var IDLE_MS=2*60*60*1000, TICK_MS=30*1000, LS_KEY='sc_last_activity', MSG_KEY='sc_logout_msg';
+  var IDLE_MS=2*60*60*1000, ACTIVE_RENEW_MS=30*60*1000, TICK_MS=30*1000, LS_KEY='sc_last_activity', MSG_KEY='sc_logout_msg';
   function staff(){ try{ return currentRole==='admin'||currentRole==='receptionist'||currentRole==='professional'; }catch(e){ return false; } }
   function db(){ try{ return (typeof sbClient!=='undefined'&&sbClient)||window.__sbClient||null; }catch(e){ return window.__sbClient||null; } }
 
@@ -12690,10 +12706,11 @@ initFinanceiro();
     busy=true;
     try{
       var r=await c.auth.getSession(), s=r&&r.data&&r.data.session;
-      if(!s){ if(++fails>=2) endSession('Sua sessão expirou. Entre novamente.'); return; }
+      if(!s){ if(++fails>=2) endSession(Date.now()-lastActivity()>ACTIVE_RENEW_MS ? 'Sessão encerrada por inatividade. Entre novamente para continuar.' : 'Sua sessão expirou. Entre novamente.'); return; }
       fails=0;
       var left=s.expires_at-Math.floor(Date.now()/1000);
       if(left>ttlOf(s.access_token)*0.5) return;                              // renova quando passou da metade da validade
+      if(Date.now()-lastActivity()>ACTIVE_RENEW_MS) return;                   // v78: sem uso nos últimos 30 min, NÃO renova; a sessão vence sozinha
       var t=await callWorker('/session/refresh',{method:'POST'});
       var x=await c.auth.setSession({access_token:t.access_token,refresh_token:t.refresh_token});
       if(x&&x.error) console.error('Renovação de sessão:',x.error.message);
