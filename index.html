@@ -3277,6 +3277,19 @@ function __getCaptchaToken(){
     }catch(e){ finish(reject, e); }
   }); });
 }
+// v79: ao sair, a sessão anônima nova é criada em segundo plano (alguns segundos, por causa do CAPTCHA). Se a pessoa
+// entrar de novo nesse intervalo, o login da equipe (setSession) podia ser SUBSTITUÍDO pela sessão anônima que terminava
+// depois: a tela entrava como equipe, mas o banco passava a tratá-la como visitante (agenda sem gravar, dados pela metade).
+// Agora todo setSession espera essa troca terminar antes de gravar a sessão da equipe.
+function __installSessionOrder(client){
+  try{
+    const orig = client.auth.setSession.bind(client.auth);
+    client.auth.setSession = async function(){
+      if(window.__anonSwitch){ try{ await window.__anonSwitch; }catch(e){} }
+      return orig.apply(null, arguments);
+    };
+  }catch(e){ console.error('Falha ao instalar a ordem de sessões', e); }
+}
 function __installCaptcha(client){
   try{
     const orig = client.auth.signInAnonymously.bind(client.auth);
@@ -3303,6 +3316,7 @@ try{
     sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     window.__sbClient = sbClient; // reaproveitado pelo módulo financeiro, que roda em outro IIFE
     __installCaptcha(sbClient);   // v71: CAPTCHA no login anônimo (todas as chamadas a signInAnonymously passam por aqui)
+    __installSessionOrder(sbClient);   // v79: login da equipe nunca é sobrescrito por uma troca de sessão anônima atrasada
   }
 }catch(e){ console.error('Falha ao iniciar cliente Supabase', e); }
 
@@ -4438,6 +4452,17 @@ async function restoreStaffSessionIfAny(){
     const info = __restorableStaff(data && data.session);
     if(!info) { try{ if(sessionStorage.getItem(__SS_STAFF)) __clearStaffTab(); }catch(e){} return; }
     const role = info.role;
+    // v79: antes de devolver a tela, o Worker confirma que a conta/perfil continua ativo (e entrega um token novo).
+    try{
+      const t = await callWorker('/session/refresh', { method: 'POST' });
+      if(t && t.access_token){ await sbClient.auth.setSession({ access_token: t.access_token, refresh_token: t.refresh_token }); }
+    }catch(e){
+      let fim = null;
+      if(e && e.status === 403) fim = 'Seu acesso foi desativado. Fale com o administrador.';
+      else if(e && e.status === 401) fim = 'Sua sessão expirou. Entre novamente.';
+      else console.warn('Worker indisponível ao restaurar a sessão; seguindo com a sessão atual.', e);
+      if(fim){ const err = new Error(fim); err.__fim = fim; throw err; }
+    }
     if(role === 'admin'){
       adminCredsWritable = true;
       await loadAgendaConfigFromSupabase();
@@ -4471,6 +4496,7 @@ async function restoreStaffSessionIfAny(){
     try{ __restoreNav(); }catch(e){ console.error('Não consegui devolver a tela em que você estava', e); }   // v76
   }catch(e){
     console.error('Não consegui restaurar o login ao atualizar a página', e);
+    if(e && e.__fim){ setTimeout(function(){ try{ alert(e.__fim); }catch(x){} }, 200); }
     currentRole = null; adminCredsWritable = false; __clearStaffTab();
     try{ clearPersonalDataInMemory(); wipeLocalPersonalData(); }catch(e2){}
     try{ window.__anonSwitch = switchToAnonymousSupabaseSession().then(()=>{}, ()=>{}); }catch(e2){}
@@ -5341,6 +5367,8 @@ document.getElementById('pinForm').addEventListener('submit', async (e)=>{
       errEl.textContent = 'Muitas tentativas incorretas. Aguarde cerca de ' + min + ' minuto' + (min > 1 ? 's' : '') + ' e tente de novo.';
     } else if(/profissional inativo/i.test(motivo)){
       errEl.textContent = 'Este profissional está inativo. Procure o administrador para reativar o acesso.';
+    } else if(/conta desativada/i.test(motivo)){
+      errEl.textContent = 'Esta conta foi desativada. Procure o administrador para reativar o acesso.';
     } else {
       errEl.textContent = /credenciais inv/i.test(motivo) ? (role === 'admin' ? 'PIN, login ou senha incorretos.' : 'Login ou senha incorretos.') : 'Não foi possível entrar: ' + motivo.slice(0, 220);
     }
