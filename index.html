@@ -95,8 +95,8 @@ header.top{
   28%,100%{transform:rotate(0);}
 }
 @keyframes alertsBellPulse{
-  0%,100%{box-shadow:0 0 0 0 rgba(23,63,95,0);}
-  50%{box-shadow:0 0 0 6px rgba(23,63,95,0.22);}
+  0%,100%{box-shadow:0 0 0 0 rgba(168,93,82,0);}
+  50%{box-shadow:0 0 0 6px rgba(168,93,82,0.22);}
 }
 .alerts-badge{
   position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;
@@ -206,7 +206,7 @@ table.agenda th .dnum{
   display:block;font-family:var(--serif);font-size:1.3rem;color:var(--teal-deep);
   font-weight:600;text-transform:none;margin-top:2px;
 }
-table.agenda th.today-col{background:var(--sand-dim);}
+table.agenda th.today-col{background:#F8E8E3;}
 table.agenda th.prof-col .prof-name{
   display:block;font-family:var(--serif);font-size:0.95rem;color:var(--teal-deep);
   font-weight:600;text-transform:none;margin-top:2px;white-space:normal;
@@ -280,7 +280,7 @@ table.agenda td{
 .slot.empty:hover::after{color:var(--sienna);}
 .slot .pname{font-weight:700;font-size:0.78rem;line-height:1.15;color:var(--ink);}
 .slot .pstatus{font-family:var(--sans);font-size:0.62rem;text-transform:uppercase;letter-spacing:0.03em;}
-.slot.st-agendado{background:#E6EFF7;border-left:3px solid var(--teal-mid);}
+.slot.st-agendado{background:#F3D9D2;border-left:3px solid var(--teal-mid);}
 .slot.st-confirmado{background:#E7F0E4;border-left:3px solid #5F7A5B;}
 .slot.st-concluido{background:#DCEAD8;border-left:3px solid var(--sage);}
 .slot.st-falta{background:#FBDEDB;border-left:3px solid var(--red);}
@@ -346,7 +346,7 @@ table.agenda td{
   padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .15s;
 }
 .patient-card:hover{border-color:var(--sienna-dim);}
-.patient-card.active{border-color:var(--teal-deep);background:var(--sand);}
+.patient-card.active{border-color:var(--teal-deep);background:#FBF1EC;}
 .patient-card .pn{font-weight:700;font-size:0.92rem;}
 .patient-card .pd{font-family:var(--sans);font-size:0.7rem;color:var(--ink-soft);margin-top:3px;}
 .empty-note{color:var(--ink-soft);font-size:0.85rem;padding:14px 4px;}
@@ -396,7 +396,7 @@ table.agenda td{
   font-family:var(--sans);font-size:0.65rem;text-transform:uppercase;
   padding:2px 8px;border-radius:999px;letter-spacing:0.04em;display:inline-block;margin-bottom:4px;
 }
-.stag.st-agendado{background:#E6EFF7;color:var(--teal-deep);}
+.stag.st-agendado{background:#F3D9D2;color:var(--teal-deep);}
 .stag.st-confirmado{background:#E7F0E4;color:#5F7A5B;}
 .stag.st-concluido{background:#DCEAD8;color:#5F7A5B;}
 .stag.st-falta{background:#FBDEDB;color:var(--red);}
@@ -556,7 +556,7 @@ table.agenda td{
   padding:7px 13px;border-radius:999px;border:1.5px solid var(--line);cursor:pointer;
   font-size:0.78rem;font-weight:600;background:var(--white);color:var(--ink-soft);
 }
-.status-chip.sel-agendado.selected{background:#E6EFF7;border-color:var(--teal-mid);color:var(--teal-deep);}
+.status-chip.sel-agendado.selected{background:#F3D9D2;border-color:var(--teal-mid);color:var(--teal-deep);}
 .status-chip.sel-confirmado.selected{background:#E7F0E4;border-color:#5F7A5B;color:#5F7A5B;}
 .status-chip.sel-concluido.selected{background:#DCEAD8;border-color:var(--sage);color:#5F7A5B;}
 .status-chip.sel-falta.selected{background:#FBDEDB;border-color:var(--red);color:var(--red);}
@@ -574,7 +574,7 @@ table.agenda td{
 .condition-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
 .condition-tag{
   font-family:var(--sans);font-size:0.62rem;text-transform:uppercase;letter-spacing:0.03em;
-  background:var(--sand);color:var(--teal-deep);border:1px solid var(--sage);border-radius:999px;padding:3px 9px;
+  background:#FBF1EC;color:var(--teal-deep);border:1px solid var(--sage);border-radius:999px;padding:3px 9px;
 }
 
 /* BLOQUEIO DE DIA INTEIRO */
@@ -633,7 +633,7 @@ table.agenda td{
 }
 .day-chip .dc-dow{font-family:var(--sans);font-size:0.62rem;text-transform:uppercase;color:var(--ink-soft);}
 .day-chip .dc-num{font-family:var(--serif);font-size:1.05rem;color:var(--ink);margin-top:2px;white-space:nowrap;}
-.day-chip.selected{border-color:var(--teal-deep);background:var(--sand);}
+.day-chip.selected{border-color:var(--teal-deep);background:#FBF1EC;}
 .day-chip.selected .dc-num{color:var(--teal-deep);}
 
 .slot-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px;margin-bottom:40px;}
@@ -705,7 +705,7 @@ table.agenda td{
 .slot.multi-appt{gap:6px;padding:5px 6px;}
 .slot.multi-appt .appt-row{border-radius:4px;padding:3px 5px;cursor:pointer;transition:filter .12s;}
 .slot.multi-appt .appt-row:hover{filter:brightness(0.97);}
-.slot.multi-appt .appt-row.st-agendado{background:#E6EFF7;}
+.slot.multi-appt .appt-row.st-agendado{background:#F3D9D2;}
 .slot.multi-appt .appt-row.st-confirmado{background:#E7F0E4;}
 .slot.multi-appt .appt-row.st-concluido{background:#DCEAD8;}
 .slot.multi-appt .appt-row.st-falta{background:#FBDEDB;}
@@ -723,7 +723,7 @@ table.agenda td{
 }
 .avail-range-summary{
   font-family:var(--sans);font-size:0.8rem;color:var(--teal-deep);
-  background:#E6EFF7;border:1px solid var(--teal-deep);border-radius:8px;
+  background:#F3D9D2;border:1px solid var(--teal-deep);border-radius:8px;
   padding:12px 14px;margin-top:10px;
   display:flex;flex-direction:column;gap:6px;
 }
@@ -768,7 +768,7 @@ table.agenda td{
 .weekday-owner-row .wfree{color:var(--ink-soft);font-style:italic;flex:1;}
 .wclinic-chips{display:flex;flex-wrap:wrap;gap:6px;flex:1;justify-content:flex-end;}
 .wclinic-chip{
-  background:#E6EFF7;color:var(--teal-deep);border-radius:999px;font-weight:600;
+  background:#F3D9D2;color:var(--teal-deep);border-radius:999px;font-weight:600;
   padding:4px 6px 4px 10px;display:inline-flex;align-items:center;gap:4px;
 }
 .chip-remove{
@@ -783,10 +783,10 @@ button.prof-tag{
   padding:6px 12px;font-size:0.8rem;cursor:pointer;transition:border-color .15s,color .15s,background .15s;
   font-family:var(--sans);
 }
-button.prof-tag.selected{background:var(--sand);border-color:var(--teal-deep);color:var(--teal-deep);font-weight:600;display:inline-flex;align-items:center;gap:6px;}
+button.prof-tag.selected{background:#FBF1EC;border-color:var(--teal-deep);color:var(--teal-deep);font-weight:600;display:inline-flex;align-items:center;gap:6px;}
 button.prof-tag .tag-x{font-size:0.95rem;line-height:1;}
 span.prof-tag.removable{
-  background:#E6EFF7;color:var(--teal-deep);font-weight:600;border-radius:999px;
+  background:#F3D9D2;color:var(--teal-deep);font-weight:600;border-radius:999px;
   padding:6px 6px 6px 12px;display:inline-flex;align-items:center;gap:4px;font-size:0.8rem;
 }
 .prof-tag-add-row{display:flex;gap:8px;margin-top:8px;}
@@ -1742,143 +1742,6 @@ body.pub-booking #publicBanner{display:none}
   :root .pf-tabs i{margin-left:2px;padding:0 4px;font-size:.6rem}
   :root .pf-pane[data-p="dad"] .detail-meta div{padding:9px 10px}
   :root .pf-pane[data-p="dad"] .detail-meta div:nth-child(2) strong,:root .pf-pane[data-p="dad"] .detail-meta div:nth-child(3) strong{font-size:.76rem}
-}
-</style>
-<style id="v80Saas">
-/* v80 — acabamento SaaS claro. Só visual; para desfazer, apague este bloco. */
-:root body{font-variant-numeric:tabular-nums;}
-:root .detail-card,:root .avail-form{border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);}
-:root .modal{border-radius:14px;}
-/* Agenda: ajuste sutil (cores e contorno, sem mudar medidas) */
-:root table.agenda td{border-color:var(--line);}
-:root table.agenda:has(th.today-col:nth-child(2)) td:nth-child(2),
-:root table.agenda:has(th.today-col:nth-child(3)) td:nth-child(3),
-:root table.agenda:has(th.today-col:nth-child(4)) td:nth-child(4),
-:root table.agenda:has(th.today-col:nth-child(5)) td:nth-child(5),
-:root table.agenda:has(th.today-col:nth-child(6)) td:nth-child(6),
-:root table.agenda:has(th.today-col:nth-child(7)) td:nth-child(7),
-:root table.agenda:has(th.today-col:nth-child(8)) td:nth-child(8){background-color:rgba(47,107,150,.05);}
-:root table.agenda .slot:focus-visible,:root table.agenda .slot:focus-within{outline:2px solid var(--teal-mid);outline-offset:-2px;}
-</style>
-<style id="v80SaasBloco1">
-  :root, body, .app {
-    --v80-bg-canvas: #F8F9FB;
-    --v80-bg-surface: #FFFFFF;
-    --v80-bg-subtle: #F3F6F9;
-    --v80-border-hairline: #DAE2E9;
-    --v80-border-soft: #E8EEF3;
-    --v80-radius-xs: 6px;
-    --v80-radius-sm: 8px;
-    --v80-radius-md: 10px;
-    --v80-radius-lg: 12px;
-    --v80-shadow-card: 0 1px 2px rgba(18, 38, 58, 0.05);
-    --v80-shadow-popover: 0 8px 24px rgba(22, 34, 46, 0.08);
-    --v80-shadow-drawer: -8px 0 28px rgba(22, 34, 46, 0.10);
-  }
-  body {
-    background-color: var(--v80-bg-canvas);
-    font-family: var(--sans, "IBM Plex Sans", system-ui, -apple-system, sans-serif);
-    font-size: 15px;
-    line-height: 1.45;
-    font-variant-numeric: tabular-nums;
-  }
-  .shell-main, .main-content, .content-wrap { background-color: var(--v80-bg-canvas); }
-  .topbar, header.topbar, .top-header {
-    background-color: var(--v80-bg-surface);
-    border-bottom: 1px solid var(--v80-border-hairline);
-    box-shadow: none;
-  }
-  .sidebar, aside.sidebar, .sb-extra {
-    background-color: var(--v80-bg-surface);
-    border-color: var(--v80-border-hairline);
-  }
-  .sidebar a.active, .sidebar button.active, .sb-extra .active, .nav-item.active {
-    background-color: var(--v50-tint, rgba(47, 107, 150, 0.14));
-    border-radius: var(--v80-radius-sm);
-  }
-  button, .btn, [role="button"] {
-    border-radius: var(--v80-radius-sm);
-    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  button:focus-visible, .btn:focus-visible, a:focus-visible,
-  input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
-    outline: 2px solid var(--teal-mid, #2F6B96);
-    outline-offset: 2px;
-  }
-  .card, .panel:where(:not(#panel-agenda)), .table-wrap, .data-card {
-    background-color: var(--v80-bg-surface);
-    border: 1px solid var(--v80-border-hairline);
-    border-radius: var(--v80-radius-lg);
-    box-shadow: var(--v80-shadow-card);
-  }
-  table:not(.agenda) { border-collapse: separate; border-spacing: 0; }
-  table:not(.agenda) th {
-    background-color: var(--v80-bg-subtle);
-    border-bottom: 1px solid var(--v80-border-hairline);
-    font-weight: 600;
-    letter-spacing: 0.01em;
-  }
-  table:not(.agenda) td { border-bottom: 1px solid var(--v80-border-soft); }
-  table:not(.agenda) tbody tr:hover { background-color: var(--v80-bg-subtle); }
-  .badge, .chip, .tag, .stag:not([class*="st-"]) {
-    border-radius: 999px;
-    border: 1px solid var(--v80-border-hairline);
-  }
-  .overlay.active, .modal-backdrop.active, [id$="Overlay"].active { backdrop-filter: blur(2px); }
-  .modal, .modal-card, [id$="Overlay"] > .modal, [id$="Overlay"] > .dialog {
-    background-color: var(--v80-bg-surface);
-    border: 1px solid var(--v80-border-hairline);
-    border-radius: var(--v80-radius-lg);
-    box-shadow: var(--v80-shadow-popover);
-  }
-  .detail-overlay.active, .drawer.open, .drawer.active { box-shadow: var(--v80-shadow-drawer); }
-  .alerts-panel {
-    background-color: var(--v80-bg-surface);
-    border: 1px solid var(--v80-border-hairline);
-    border-radius: var(--v80-radius-md);
-    box-shadow: var(--v80-shadow-popover);
-  }
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea {
-    border-radius: var(--v80-radius-sm);
-    border-color: var(--v80-border-hairline);
-    background-color: var(--v80-bg-surface);
-  }
-</style>
-<style id="v81Modulos">
-/* v81 — acabamento dos módulos. Só CSS; nada aqui atinge #panel-agenda. Para desfazer, apague este bloco. */
-/* menu lateral com ícones */
-html body.staff-header nav.tabs button[data-panel]::before{content:"";display:inline-block;width:17px;height:17px;margin-right:10px;vertical-align:-3px;background:currentColor;opacity:.75;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
-html body nav.tabs button[data-panel="agenda"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%275%27%20width%3D%2718%27%20height%3D%2716%27%20rx%3D%272%27/%3E%3Cpath%20d%3D%27M3%2010h18M8%203v4M16%203v4%27/%3E%3C/svg%3E")}
-html body nav.tabs button[data-panel="patients"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%3E%3Ccircle%20cx%3D%279%27%20cy%3D%278%27%20r%3D%274%27/%3E%3Cpath%20d%3D%27M2%2021c0-4%203-6%207-6s7%202%207%206M16%204a4%204%200%20010%208M22%2021c0-3-1-5-4-6%27/%3E%3C/svg%3E")}
-html body nav.tabs button[data-panel="availability"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%279%27/%3E%3Cpath%20d%3D%27M12%207v5l3%202%27/%3E%3C/svg%3E")}
-html body nav.tabs button[data-panel="financeiro"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M4%2020V10M10%2020V4M16%2020v-7M22%2020H2%27/%3E%3C/svg%3E")}
-html body nav.tabs button[data-panel="settings"]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%271.8%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M4%206h9M19%206h1M4%2012h1M11%2012h9M4%2018h9M19%2018h1%27/%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%276%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%278%27%20cy%3D%2712%27%20r%3D%272%27/%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2718%27%20r%3D%272%27/%3E%3C/svg%3E")}
-/* título de página */
-html body.staff-header :is(#panel-patients,#panel-settings).active::before{display:block;grid-column:1/-1;font-family:var(--serif,'Source Serif 4',Georgia,serif);font-size:1.6rem;font-weight:700;color:var(--teal-deep);margin:0 0 16px;line-height:1.2}
-html body.staff-header #panel-patients.active::before{content:"Pacientes"}
-html body.staff-header #panel-settings.active::before{content:"Configurações"}
-/* pacientes */
-html body.staff-header #panel-patients .pt-list{background:var(--white);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:0 1px 2px rgba(22,34,46,.05);align-self:start}
-html body.staff-header #panel-patients .search-input{background:var(--sand)}
-html body.staff-header #panel-patients #patientDetail>.detail-card>.empty-note{padding:72px 16px}
-/* disponibilidade */
-html body.staff-header #panel-availability .avail-form{padding:22px}
-html body.staff-header #panel-availability .section-label{font-weight:600;color:var(--teal-deep);padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:14px}
-html body.staff-header #panel-availability #weekdayOwnersList .weekday-owner-row{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:6px}
-/* financeiro: saldo em destaque */
-html body.staff-header #panel-financeiro .fin-kpi{border-radius:12px;padding:16px 18px}
-html body.staff-header #panel-financeiro .fin-kpi b{font-size:1.5rem}
-html body.staff-header #panel-financeiro .fin-kpi:last-child{background:var(--teal-deep);border-color:var(--teal-deep)}
-html body.staff-header #panel-financeiro .fin-kpi:last-child :is(span,b){color:#fff}
-html body.staff-header #panel-financeiro table th{color:var(--ink-soft);padding-top:11px;padding-bottom:11px}
-/* configurações: categorias em coluna no desktop */
-html body.staff-header #panel-settings .field-row{align-items:end}
-@media (min-width:1101px){
-  html body.staff-header #panel-settings.active{position:relative;padding-left:226px;min-height:470px}
-  html body.staff-header #panel-settings.active::before{margin-left:-226px}
-  html body.staff-header #panel-settings .cfg-tabs{position:absolute;left:0;top:52px;width:208px;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px;margin:0;background:var(--white);border:1px solid var(--line);border-radius:12px}
-  html body.staff-header #panel-settings .cfg-tabs button{text-align:left;border:0;border-radius:8px;padding:10px 12px;margin:0;background:transparent}
-  html body.staff-header #panel-settings .cfg-tabs button.on{background:var(--v50-tint);color:var(--teal-deep);font-weight:600}
 }
 </style>
 </head>
