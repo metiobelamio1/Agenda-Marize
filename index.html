@@ -1828,28 +1828,29 @@ body.v81-redesign.staff-header #panel-inicio .v81-row{display:flex;justify-conte
 @media (max-width:1100px){ body.v81-redesign.staff-header #panel-inicio .v81-grid{grid-template-columns:1fr} }
 </style>
 <style>
-/* v82: menu, filtros e topo */
+/* v83: menu fixo, filtro de pacientes e topo */
+#newPatientBtn:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:900px){ html body.v81-redesign.staff-header .brand{border-bottom:1px solid var(--line)} }
 html body.v81-redesign.staff-header #panel-inicio .v82-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-html body.v81-redesign.staff-header .head-right>*{order:3}
-html body.v81-redesign.staff-header .head-right>#v81Title{order:0}
-html body.v81-redesign.staff-header .head-right>.today{order:1;flex:none}
-html body.v81-redesign.staff-header .head-right>.alerts-wrap{order:2}
+html body.v81-redesign.staff-header .head-right>*{order:3}html body.v81-redesign.staff-header .head-right>#v81Title{order:0}html body.v81-redesign.staff-header .head-right>.today{order:1;flex:none}html body.v81-redesign.staff-header .head-right>.alerts-wrap{order:2}
 html body.v81-redesign.staff-header .app:has(#panel-patients.active) .sb-extra{display:none}
-html body.v81-redesign.staff-header #panel-patients #adminClinicTabs{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:0;width:100%}
-html body.v81-redesign.staff-header #panel-patients #adminClinicTabs button{width:100%;text-align:left;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
-html body.v81-redesign.staff-header #panel-patients #adminClinicTabs button.active{background:var(--sand-dim);border-color:#173F5F;color:#173F5F;font-weight:600}
-html body.v81-redesign.staff-header .v82-menu,html body.v81-redesign.staff-header .v82-hide{cursor:pointer;color:#fff;display:flex;align-items:center;border-radius:10px;min-height:44px}
-html body.v81-redesign.staff-header .v82-menu{gap:12px;padding:0 16px;font-size:14.5px;white-space:nowrap}
+html body.v81-redesign.staff-header #v83Prof{width:100%;min-height:42px;margin-bottom:12px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+html body.v81-redesign.staff-header .v83-tag{display:inline-block;margin:4px 0;padding:2px 10px;border-radius:12px;background:#E6EFF7;color:#173F5F;font-size:12px;font-weight:600}
+html body.v81-redesign.staff-header .v82-menu,html body.v81-redesign.staff-header .v82-hide{cursor:pointer;color:#fff;display:flex;align-items:center;border-radius:10px;min-height:44px;flex:none}
+html body.v81-redesign.staff-header .v82-menu{gap:12px;padding:0 16px;font-size:14.5px}
 html body.v81-redesign.staff-header .v82-menu::before{content:"☰";font-size:20px;width:20px;text-align:center}
-html body.v81-redesign.staff-header .v82-hide{margin-top:auto;align-self:flex-end;justify-content:center;width:44px;flex:none;font-size:20px;background:rgba(255,255,255,.12)}
+html body.v81-redesign.staff-header .v82-hide{margin-top:auto;align-self:flex-end;justify-content:center;width:44px;font-size:20px;background:rgba(255,255,255,.12)}
 @media (min-width:901px){
- html body.v81-redesign.staff-header nav.tabs{display:flex;flex-direction:column;position:sticky;top:0;align-self:start;height:calc(100vh - 64px);overflow-y:auto}
- html body.v81-redesign.staff-header .brand .nav-burger{display:none}
- html body.v81-redesign.staff-header:not(.nav-wide) .app:has(#panel-agenda.active) .v82-menu span{display:none}
- html body.v81-redesign.staff-header.v82-hidden .app:not(#_){grid-template-columns:76px auto minmax(0,1fr)}
- html body.v81-redesign.staff-header.v82-hidden nav.tabs button,html body.v81-redesign.staff-header.v82-hidden .v82-hide,html body.v81-redesign.staff-header.v82-hidden .v82-menu span,html body.v81-redesign.staff-header.v82-hidden .brand h1{display:none!important}
+ html body.v81-redesign.staff-header:not(#_):not(#__){--w:248px} html body.v81-redesign.staff-header:not(#_):not(#__).v83-mini{--w:76px}
+ html body.v81-redesign.staff-header:not(#_):not(#__) .app{grid-template-columns:var(--w) auto minmax(0,1fr)}
+ html body.v81-redesign.staff-header:not(#_):not(#__) .brand{position:fixed;top:0;left:0;width:var(--w);z-index:70}
+ html body.v81-redesign.staff-header:not(#_):not(#__) nav.tabs{position:fixed;top:64px;left:0;bottom:0;width:var(--w);height:auto;display:flex;flex-direction:column;overflow-y:auto;z-index:60;transform:none}
+ html body.v81-redesign.staff-header:not(#_):not(#__) .brand .nav-burger{display:none}
+ html body.v81-redesign.staff-header:not(#_):not(#__) .brand h1{display:block}
+ html body.v81-redesign.staff-header:not(#_):not(#__) nav.tabs button{font-size:14.5px;flex:none}
+ html body.v81-redesign.staff-header:not(#_):not(#__).v83-mini nav.tabs button{font-size:0}
+ html body.v81-redesign.staff-header:not(#_):not(#__).v83-mini .brand h1,html body.v81-redesign.staff-header:not(#_):not(#__).v83-mini .v82-menu span,html body.v81-redesign.staff-header:not(#_):not(#__).v83-mini .v82-hide{display:none}
 }
-@media (min-width:901px) and (max-width:1100px){ html body.v81-redesign.staff-header:not(.nav-wide) .v82-menu span{display:none} }
 @media (max-width:900px){ html body.v81-redesign.staff-header .v82-menu,html body.v81-redesign.staff-header .v82-hide{display:none} }
 </style>
 </head>
@@ -6429,10 +6430,12 @@ document.getElementById('apptForm').addEventListener('submit', async (e)=>{
 });
 
 /* ---------- ADMIN PATIENTS ---------- */
+var todosPacientes = false;
+function verTodosPacientes(){ return todosPacientes && (currentRole==='admin' || currentRole==='receptionist'); }
 function renderPatientList(){
   const q = (document.getElementById('patientSearch').value || '').toLowerCase();
   const list = DATA.patients
-    .filter(p=>p.clinicId===adminClinicId && p.name.toLowerCase().includes(q) && (patientStatusFilter === 'inativos') === isPatientInactive(p))
+    .filter(p=>(verTodosPacientes() || p.clinicId===adminClinicId) && p.name.toLowerCase().includes(q) && (patientStatusFilter === 'inativos') === isPatientInactive(p))
     .sort((a,b)=>a.name.localeCompare(b.name));
   const container = document.getElementById('patientList');
   if(!list.length){
@@ -6442,13 +6445,13 @@ function renderPatientList(){
   container.innerHTML = list.map(p=>{
     const total = DATA.appointments.filter(a=>a.patientId===p.id && a.status!=='cancelado').length;
     return `<div class="patient-card ${p.id===selectedPatientId?'active':''}" data-id="${p.id}">
-      <div class="pn">${escapeHtml(p.name)}</div>
+      <div class="pn">${escapeHtml(p.name)}</div>${verTodosPacientes()?`<div class="v83-tag">${escapeHtml((getClinic(p.clinicId)||{}).name||'')}</div>`:''}
       <div class="pd">${total} sessão(ões) registrada(s)</div>
     </div>`;
   }).join('');
   container.querySelectorAll('.patient-card').forEach(el=>{
     el.addEventListener('click', ()=>{
-      selectedPatientId = el.dataset.id; renderPatientList(); renderPatientDetail();
+      selectedPatientId = el.dataset.id; if(verTodosPacientes()){ const sp = DATA.patients.find(x=>x.id===selectedPatientId); if(sp) adminClinicId = sp.clinicId; } renderPatientList(); renderPatientDetail();
       // v67 — no celular a lista ocupa a tela toda: leva direto para a ficha do paciente escolhido
       if(window.matchMedia && window.matchMedia('(max-width:720px)').matches){
         const d = document.getElementById('patientDetail');
@@ -12318,7 +12321,7 @@ window.v81Fin = function(){ return DATA; };
   bA.type=bI.type='button';bA.dataset.f='ativos';bI.dataset.f='inativos';ps.id='ptStatusFilter';ps.appendChild(bA);ps.appendChild(bI);
   listCol.insertBefore(ps,search.closest('.patients-list-head')||listCol.querySelector('.patients-list-head')||listCol.firstChild);
   function counts(){
-    var all=DATA.patients.filter(function(p){return p.clinicId===adminClinicId;}),ni=all.filter(isPatientInactive).length;
+    var all=DATA.patients.filter(function(p){return verTodosPacientes()||p.clinicId===adminClinicId;}),ni=all.filter(isPatientInactive).length;
     bA.textContent='Ativos ('+(all.length-ni)+')';bI.textContent='Inativos ('+ni+')';
     bA.classList.toggle('on',patientStatusFilter==='ativos');bI.classList.toggle('on',patientStatusFilter==='inativos');
   }
@@ -12931,33 +12934,53 @@ window.v81Fin = function(){ return DATA; };
 })();
 </script>
 <script>
-/* v82: botão Menu, ocultar menu e filtro de profissionais em Pacientes */
+/* v83: menu completo/reduzido e filtro de profissionais em Pacientes */
 (function(){
-  var body=document.body,nav=document.getElementById('navTabs'),K='menuOculto_v82';
+  var body=document.body,nav=document.getElementById('navTabs'),K='menuModo_v83',pref='full';
+  try{pref=localStorage.getItem(K)||'full';}catch(e){}
+  function modo(m){body.classList.toggle('v83-mini',m==='mini');}
+  function escolher(m){pref=m;modo(m);try{localStorage.setItem(K,m);}catch(e){}}
   function ctl(cls,label,html,fn){
     var d=document.createElement('div');d.className=cls;d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-label',label);d.title=label;d.innerHTML=html;
-    d.addEventListener('click',fn);
-    d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}});
+    d.addEventListener('click',fn);d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}});
     return d;
   }
-  function hide(v){body.classList.toggle('v82-hidden',v);try{localStorage.setItem(K,v?'1':'');}catch(e){}}
-  nav.insertBefore(ctl('v82-menu','Menu','<span>Menu</span>',function(){
-    if(body.classList.contains('v82-hidden'))return hide(false);
-    var compact=window.matchMedia('(max-width:1100px)').matches||document.getElementById('panel-agenda').classList.contains('active');
-    if(compact)body.classList.toggle('nav-wide');else hide(true);
-  }),nav.firstChild);
-  nav.appendChild(ctl('v82-hide','Ocultar menu','«',function(){body.classList.remove('nav-wide');hide(true);}));
-  try{if(localStorage.getItem(K))hide(true);}catch(e){}
+  nav.insertBefore(ctl('v82-menu','Menu','<span>Menu</span>',function(){escolher('full');}),nav.firstChild);
+  nav.appendChild(ctl('v82-hide','Ocultar menu','«',function(){escolher('mini');}));
+  var agenda=document.getElementById('panel-agenda'),era=null;
+  function auto(){var a=agenda.classList.contains('active');if(a!==era){era=a;modo(a?'mini':pref);}}
+  new MutationObserver(auto).observe(agenda,{attributes:true,attributeFilter:['class']});auto();
 
-  var tabs=document.getElementById('adminClinicTabs'),side=document.getElementById('sbExtra'),panel=document.getElementById('panel-patients');
-  function place(){
-    if(!panel.classList.contains('active')){if(tabs.parentNode!==side)side.appendChild(tabs);return;}
+  var sel=document.createElement('select'),novo=document.getElementById('newPatientBtn');
+  sel.id='v83Prof';sel.setAttribute('aria-label','Profissional');
+  function sync(){
+    var pode=currentRole==='admin'||currentRole==='receptionist';
+    sel.style.display=pode?'':'none';
+    novo.disabled=verTodosPacientes();novo.title=novo.disabled?'Escolha um profissional para cadastrar':'';
+    if(!pode)return;
+    var lista=activeClinics(),o='<option value="">Todos os pacientes</option>'+lista.map(function(c){return '<option value="'+escapeHtml(String(c.id))+'">'+escapeHtml(c.name)+'</option>';}).join('');
+    if(sel.dataset.o!==o){sel.innerHTML=o;sel.dataset.o=o;}
+    if(document.activeElement!==sel)sel.value=todosPacientes?'':String(adminClinicId);
     var col=document.getElementById('patientList').parentNode;
-    var ref=Array.prototype.find.call(col.children,function(c){return c!==tabs&&/Ativos\s*\(/.test(c.textContent)&&c.id!=='patientList';})||col.querySelector('.patients-list-head');
-    if(ref&&(tabs.parentNode!==col||tabs.nextSibling!==ref))col.insertBefore(tabs,ref);
+    var ref=Array.prototype.find.call(col.children,function(c){return c!==sel&&c.id!=='patientList'&&/Ativos\s*\(/.test(c.textContent);})||col.querySelector('.patients-list-head');
+    if(ref&&(sel.parentNode!==col||sel.nextElementSibling!==ref))col.insertBefore(sel,ref);
   }
-  new MutationObserver(place).observe(panel,{attributes:true,attributeFilter:['class']});
-  setInterval(place,800);place();
+  sel.addEventListener('change',function(){
+    todosPacientes=sel.value==='';
+    if(sel.value){var c=activeClinics().find(function(x){return String(x.id)===sel.value;});if(c)adminClinicId=c.id;}
+    selectedPatientId=null;renderAdminClinicTabs();renderPatientList();renderPatientDetail();sync();
+  });
+  var detalhe=renderPatientDetail;
+  renderPatientDetail=function(){
+    var r=detalhe.apply(this,arguments),p=DATA.patients.find(function(x){return x.id===selectedPatientId;});
+    var box=document.getElementById('patientDetail');
+    if(p&&!box.querySelector('.v83-ficha')){
+      var t=document.createElement('div');t.className='v83-tag v83-ficha';t.textContent='Profissional: '+((getClinic(p.clinicId)||{}).name||'não informado');
+      box.insertBefore(t,box.firstChild);
+    }
+    return r;
+  };
+  setInterval(sync,800);sync();
 })();
 </script>
 </body>
