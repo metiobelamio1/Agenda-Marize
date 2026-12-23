@@ -1827,6 +1827,31 @@ body.v81-redesign.staff-header #panel-inicio .v81-bars .hoje i{background:#173F5
 body.v81-redesign.staff-header #panel-inicio .v81-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 @media (max-width:1100px){ body.v81-redesign.staff-header #panel-inicio .v81-grid{grid-template-columns:1fr} }
 </style>
+<style>
+/* v82: menu, filtros e topo */
+html body.v81-redesign.staff-header #panel-inicio .v82-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+html body.v81-redesign.staff-header .head-right>*{order:3}
+html body.v81-redesign.staff-header .head-right>#v81Title{order:0}
+html body.v81-redesign.staff-header .head-right>.today{order:1;flex:none}
+html body.v81-redesign.staff-header .head-right>.alerts-wrap{order:2}
+html body.v81-redesign.staff-header .app:has(#panel-patients.active) .sb-extra{display:none}
+html body.v81-redesign.staff-header #panel-patients #adminClinicTabs{display:flex;flex-direction:column;gap:6px;margin:0 0 12px;padding:0;width:100%}
+html body.v81-redesign.staff-header #panel-patients #adminClinicTabs button{width:100%;text-align:left;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+html body.v81-redesign.staff-header #panel-patients #adminClinicTabs button.active{background:var(--sand-dim);border-color:#173F5F;color:#173F5F;font-weight:600}
+html body.v81-redesign.staff-header .v82-menu,html body.v81-redesign.staff-header .v82-hide{cursor:pointer;color:#fff;display:flex;align-items:center;border-radius:10px;min-height:44px}
+html body.v81-redesign.staff-header .v82-menu{gap:12px;padding:0 16px;font-size:14.5px;white-space:nowrap}
+html body.v81-redesign.staff-header .v82-menu::before{content:"☰";font-size:20px;width:20px;text-align:center}
+html body.v81-redesign.staff-header .v82-hide{margin-top:auto;align-self:flex-end;justify-content:center;width:44px;flex:none;font-size:20px;background:rgba(255,255,255,.12)}
+@media (min-width:901px){
+ html body.v81-redesign.staff-header nav.tabs{display:flex;flex-direction:column;position:sticky;top:0;align-self:start;height:calc(100vh - 64px);overflow-y:auto}
+ html body.v81-redesign.staff-header .brand .nav-burger{display:none}
+ html body.v81-redesign.staff-header:not(.nav-wide) .app:has(#panel-agenda.active) .v82-menu span{display:none}
+ html body.v81-redesign.staff-header.v82-hidden .app:not(#_){grid-template-columns:76px auto minmax(0,1fr)}
+ html body.v81-redesign.staff-header.v82-hidden nav.tabs button,html body.v81-redesign.staff-header.v82-hidden .v82-hide,html body.v81-redesign.staff-header.v82-hidden .v82-menu span,html body.v81-redesign.staff-header.v82-hidden .brand h1{display:none!important}
+}
+@media (min-width:901px) and (max-width:1100px){ html body.v81-redesign.staff-header:not(.nav-wide) .v82-menu span{display:none} }
+@media (max-width:900px){ html body.v81-redesign.staff-header .v82-menu,html body.v81-redesign.staff-header .v82-hide{display:none} }
+</style>
 </head>
 <body>
 <div class="app">
@@ -12859,7 +12884,8 @@ window.v81Fin = function(){ return DATA; };
   var p=document.createElement('section');p.className='panel';p.id='panel-inicio';main.appendChild(p);
   var b=document.createElement('button');b.type='button';b.dataset.panel='inicio';b.textContent='Início';b.title='Início';nav.insertBefore(b,nav.firstChild);
   var hr=document.querySelector('.head-right'),t=document.createElement('span'),sel=document.createElement('select');
-  t.id='v81Title';sel.id='v81Prof';sel.setAttribute('aria-label','Profissional');hr.insertBefore(t,hr.firstChild);hr.insertBefore(sel,t.nextSibling);
+  t.id='v81Title';sel.id='v81Prof';sel.setAttribute('aria-label','Profissional');hr.insertBefore(t,hr.firstChild);
+  p.innerHTML='<div class="v82-head"><h2>Visão do dia</h2></div><div></div>';p.firstChild.appendChild(sel);var bd=p.lastChild;
   var roleUI=applyRoleUI;applyRoleUI=function(){roleUI();b.style.display=currentRole?'':'none';};
   b.addEventListener('click',function(){showPanel('inicio');render(true);});
   var last='';
@@ -12897,11 +12923,41 @@ window.v81Fin = function(){ return DATA; };
     var list=next.map(function(a){var pt=DATA.patients.find(function(q){return q.id===a.patientId;});var h=typeof a.hour==='number'?a.hour+':00':a.hour;
       return '<div class="v81-row"><b>'+escapeHtml(pt?pt.name:'Paciente')+'</b><span>'+String(a.date).split('-').reverse().slice(0,2).join('/')+' · '+escapeHtml(String(h))+'</span></div>';}).join('')||'<p>Nenhum atendimento próximo.</p>';
     var al=computeAlerts().slice(0,4).map(function(x){return '<div class="v81-row"><b>'+escapeHtml(x.title||'')+'</b><span>'+escapeHtml(x.desc||'')+'</span></div>';}).join('')||'<p>Nenhum alerta.</p>';
-    var html='<h2>Visão do dia</h2><div>'+now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'</div><div class="v81-kpis">'+k+'</div><div class="v81-grid"><div class="v81-card"><h3>Atendimentos da semana</h3><div class="v81-bars">'+bars+'</div></div><div class="v81-card"><h3>Próximos atendimentos</h3>'+list+'</div></div><div class="v81-card"><h3>Alertas</h3>'+al+'</div>';
-    if(force||html!==last){p.innerHTML=html;last=html;}
+    var html='<div>'+now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'</div><div class="v81-kpis">'+k+'</div><div class="v81-grid"><div class="v81-card"><h3>Atendimentos da semana</h3><div class="v81-bars">'+bars+'</div></div><div class="v81-card"><h3>Próximos atendimentos</h3>'+list+'</div></div><div class="v81-card"><h3>Alertas</h3>'+al+'</div>';
+    if(force||html!==last){bd.innerHTML=html;last=html;}
   }
   sel.addEventListener('change',function(){render(true);});
   setInterval(render,1500);
+})();
+</script>
+<script>
+/* v82: botão Menu, ocultar menu e filtro de profissionais em Pacientes */
+(function(){
+  var body=document.body,nav=document.getElementById('navTabs'),K='menuOculto_v82';
+  function ctl(cls,label,html,fn){
+    var d=document.createElement('div');d.className=cls;d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-label',label);d.title=label;d.innerHTML=html;
+    d.addEventListener('click',fn);
+    d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn();}});
+    return d;
+  }
+  function hide(v){body.classList.toggle('v82-hidden',v);try{localStorage.setItem(K,v?'1':'');}catch(e){}}
+  nav.insertBefore(ctl('v82-menu','Menu','<span>Menu</span>',function(){
+    if(body.classList.contains('v82-hidden'))return hide(false);
+    var compact=window.matchMedia('(max-width:1100px)').matches||document.getElementById('panel-agenda').classList.contains('active');
+    if(compact)body.classList.toggle('nav-wide');else hide(true);
+  }),nav.firstChild);
+  nav.appendChild(ctl('v82-hide','Ocultar menu','«',function(){body.classList.remove('nav-wide');hide(true);}));
+  try{if(localStorage.getItem(K))hide(true);}catch(e){}
+
+  var tabs=document.getElementById('adminClinicTabs'),side=document.getElementById('sbExtra'),panel=document.getElementById('panel-patients');
+  function place(){
+    if(!panel.classList.contains('active')){if(tabs.parentNode!==side)side.appendChild(tabs);return;}
+    var col=document.getElementById('patientList').parentNode;
+    var ref=Array.prototype.find.call(col.children,function(c){return c!==tabs&&/Ativos\s*\(/.test(c.textContent)&&c.id!=='patientList';})||col.querySelector('.patients-list-head');
+    if(ref&&(tabs.parentNode!==col||tabs.nextSibling!==ref))col.insertBefore(tabs,ref);
+  }
+  new MutationObserver(place).observe(panel,{attributes:true,attributeFilter:['class']});
+  setInterval(place,800);place();
 })();
 </script>
 </body>
